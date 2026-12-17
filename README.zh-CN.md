@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Target Frameworks](https://img.shields.io/badge/.NET-net472%20%7C%20netstandard2.0%20%7C%20net8.0-blue.svg)](https://dotnet.microsoft.com)
 
-[English](https://github.com/igameboys/TlsClient/blob/master/README.md) | 简体中文
+[English](https://github.com/igameboys/TlsClient/blob/master/README.md#english) | 简体中文
 
 纯 C# 的 HTTPS 客户端库，不依赖 `curl.exe`、本地代理程序或 native DLL。内置 BouncyCastle TLS 握手与极简 HTTP/2 客户端，提供 Firefox、Chrome、Safari、Curl 风格的 TLS / HTTP2 指纹。
 
@@ -70,7 +70,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.0.2" />
+<PackageReference Include="TlsClient" Version="1.0.3" />
 ```
 
 ## 快速开始
@@ -313,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.2.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.0.3.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -381,6 +381,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ## 更新日志
+
+### 1.0.3
+- **文档**：中英文内容合并到单个 `README.md`，NuGet 页面通过页内锚点切换语言，无需跳转 GitHub。
 
 ### 1.0.2
 - **文档**：完善中英文 README，补充设计动机、适用场景、核心 API 表、配置项、FAQ 与更新日志。
