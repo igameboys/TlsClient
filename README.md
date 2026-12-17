@@ -6,7 +6,22 @@
 
 English | [简体中文](https://github.com/igameboys/TlsClient/blob/master/README.zh-CN.md)
 
-A pure C# HTTPS client library with no dependency on `curl.exe`, local proxy programs, or native DLLs. It uses BouncyCastle for TLS handshakes and includes a minimal HTTP/2 client, providing browser-like TLS / HTTP2 fingerprints for Firefox, Chrome, Safari, and Curl. It is suitable for HTTPS scraping scenarios that need consistent browser fingerprints.
+A pure C# HTTPS client library with no dependency on `curl.exe`, local proxy programs, or native DLLs. It uses BouncyCastle for TLS handshakes and includes a minimal HTTP/2 client, providing browser-like TLS / HTTP2 fingerprints for Firefox, Chrome, Safari, and Curl.
+
+```csharp
+using TlsClient;
+
+string body = BrowserHttpClient.Firefox.GetContent("https://www.example.com/");
+HttpResponse response = BrowserHttpClient.Chrome.GetResponse("https://www.example.com/", proxy: "http://user:pass@host:port");
+```
+
+## Why TlsClient
+
+| Option | Problem |
+| --- | --- |
+| Built-in `HttpClient` | Uses the OS/.NET TLS stack; TLS ClientHello and HTTP/2 SETTINGS / pseudo-header order are fixed, so sites that validate browser fingerprints may reject requests |
+| `curl.exe` / local proxy programs | Requires external processes, native binaries, and extra deployment steps |
+| **TlsClient** | Pure C#; selectable Firefox / Chrome / Safari / Curl TLS and HTTP/2 fingerprints, browser-style headers, redirects, cookies, and HTTP/HTTPS/SOCKS5 proxies in one library |
 
 ## Features
 
@@ -21,18 +36,41 @@ A pure C# HTTPS client library with no dependency on `curl.exe`, local proxy pro
 - **Automatic redirects**: follows up to 5 redirects (301/302/303/307/308) and merges `Set-Cookie` headers from every hop.
 - **Cookie merging**: the high-level client merges the incoming Cookie with every response `Set-Cookie` and exposes the result through `HttpResponse.Cookie`.
 - **Proxy support**: `http://`, `https://`, `socks5://`, and `socks5h://`, with Basic and username/password authentication.
-- **Browser-specific header adaptation**: automatically prepares headers according to the selected browser profile. See the “Header Handling” section for details.
+- **Browser-specific header adaptation**: automatically prepares headers according to the selected browser profile.
 
-## Supported Frameworks
+## Use Cases
+
+- **Suitable for**: HTTPS page/API fetching where TLS/HTTP2 fingerprints and browser-style request headers need to match; proxy-required scraping; scenarios where cookie persistence across redirects is needed.
+- **Not suitable for**: plain HTTP targets (HTTPS only); executing page JavaScript or rendering HTML; scenarios requiring a built-in connection pool; sensitive security scenarios that need strict server certificate validation (the default implementation accepts all certificates).
+
+## Supported Frameworks and Dependencies
 
 - `net472` (.NET Framework 4.7.2 and later)
 - `netstandard2.0`
 - `net8.0`
 
+Dependencies:
+
+- `BouncyCastle.Cryptography` 2.7.0: TLS handshake and cryptography.
+- `BrotliSharpLib` 0.3.3 (`net472` and `netstandard2.0` only): Brotli decompression.
+- `net8.0` uses the framework-provided `BrotliStream`.
+
 ## Installation
 
 ```bash
 dotnet add package TlsClient
+```
+
+Package Manager Console:
+
+```powershell
+Install-Package TlsClient
+```
+
+`PackageReference`:
+
+```xml
+<PackageReference Include="TlsClient" Version="1.0.2" />
 ```
 
 ## Quick Start
@@ -162,6 +200,46 @@ Console.WriteLine(response.Body);
 
 The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`, or `Safari` to use the corresponding TLS/HTTP2 fingerprint. `TlsHttpClient.GetString(...)` throws `HttpRequestException` for non-2xx responses.
 
+## Core API
+
+### `BrowserHttpClient`
+
+| Member | Description |
+| --- | --- |
+| `BrowserHttpClient.Firefox` / `.Chrome` / `.Safari` | Preset browser clients (Firefox 146 / Chrome 120 / Safari 16) |
+| `BrowserHttpClient.For(BrowserProfile)` | Gets the high-level client for a profile |
+| `Profile` | Current `BrowserProfile` |
+| `DefaultUserAgent` | Default User-Agent for the current profile |
+| `GetContent(url, headers = null)` | Sync request; returns response body (`""` on network/proxy error) |
+| `GetContent(url, headers, proxy)` | Sync request via proxy; returns response body |
+| `GetContentAsync(url, headers = null)` | Async request; returns `Task<string>` |
+| `GetContentAsync(url, headers, proxy)` | Async request via proxy; returns `Task<string>` |
+| `GetResponse(url, headers = null, proxy = null)` | Sync request; returns `HttpResponse` (`null` on network/proxy error) |
+| `GetResponseAsync(url, headers = null, proxy = null)` | Async request; returns `Task<HttpResponse>` |
+
+### `HttpResponse`
+
+| Member | Description |
+| --- | --- |
+| `StatusCode` | HTTP status code |
+| `ReasonPhrase` | Reason phrase (filled in by HTTP/2 client when absent) |
+| `Headers` | Response headers (`IReadOnlyDictionary<string, string>`, case-insensitive) |
+| `Body` | Decompressed response body text (UTF-8) |
+| `Cookie` | Merged cookies (incoming Cookie + response `Set-Cookie`); empty string for low-level calls |
+| `IsSuccessStatusCode` | Whether status code is 200–299 |
+| `TryGetHeader(name, out value)` | Tries to get a response header |
+
+### `TlsHttpClient`
+
+| Member | Description |
+| --- | --- |
+| `DefaultProxy` | Optional default proxy for all low-level requests; `null` means direct connection |
+| `TimeoutMilliseconds` | TCP read/write timeout in milliseconds, default `20000` |
+| `GetResponse(url, headers, proxy, profile)` | Sync request; returns `HttpResponse`; throws on network/TLS errors |
+| `GetResponseAsync(...)` | Async version of `GetResponse` |
+| `GetString(url, headers, proxy, profile)` | Sync request; returns body; throws on non-2xx |
+| `GetStringAsync(...)` | Async version of `GetString` |
+
 ## API Behavior
 
 | Method | Return Type | Error / Failure Behavior |
@@ -171,6 +249,15 @@ The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`
 | `BrowserHttpClient.GetContentAsync` / `GetResponseAsync` | `Task<string>` / `Task<HttpResponse>` | Same as above, executed on the thread pool |
 | `TlsHttpClient.GetResponse` | `HttpResponse` | HTTPS only; network/TLS exceptions are thrown; non-2xx does not throw |
 | `TlsHttpClient.GetString` | `string` | Throws `HttpRequestException` for non-2xx responses |
+
+## Configuration
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `TlsHttpClient.DefaultProxy` | `null` | Default proxy for low-level requests; the per-request `proxy` parameter overrides it |
+| `TlsHttpClient.TimeoutMilliseconds` | `20000` | TCP read/write timeout in milliseconds |
+
+Recommended to set global properties once at startup and avoid changing them while requests are running.
 
 ## Proxy Formats
 
@@ -226,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.1.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.0.2.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -263,14 +350,47 @@ TlsClient/
 └─ .github/workflows/build.yml
 ```
 
-## Notes
+## Important Notes
 
-- Only `https://` URLs are supported; HTTP URLs throw `NotSupportedException`.
-- Four profiles are implemented: `BrowserProfile.Curl`, `Firefox`, `Chrome`, and `Safari`.
-- The Chrome fingerprint omits the `compress_certificate` extension for compatibility with BouncyCastle 2.7; the rest of the TLS/HTTP2 fingerprint matches Chrome 120.
-- Certificate validation accepts all certificates (convenient for scraping public odds/scores data). For sensitive scenarios, implement strict validation in `AcceptAllAuthentication`.
-- Site fingerprint rules may change at any time. If a target returns 403, try switching `BrowserProfile` or updating the ClientHello constants under `Tls/`.
-- Keep request headers consistent with the selected browser fingerprint when using `BrowserHttpClient`; avoid mixing headers from different browsers.
+01. **Only HTTPS is supported.** HTTP URLs throw `NotSupportedException`.
+02. **Four profiles are implemented.** `BrowserProfile.Curl`, `Firefox`, `Chrome`, and `Safari`.
+03. **Chrome fingerprint omits `compress_certificate`.** This is for compatibility with BouncyCastle 2.7; the rest of the TLS/HTTP2 fingerprint matches Chrome 120.
+04. **Certificates are not validated by default.** `AcceptAllAuthentication` accepts all certificates for convenient scraping of public data. For sensitive scenarios, implement strict validation there.
+05. **Fingerprints may change.** If a target returns 403, try switching `BrowserProfile` or updating the ClientHello constants under `Tls/`.
+06. **Keep headers consistent.** When using `BrowserHttpClient`, avoid mixing headers from other browsers.
+07. **No connection pool.** Each request creates a new connection; control concurrency as needed.
+
+## FAQ
+
+**Q: Why only support `https://`?**
+A: The library focuses on TLS/HTTP2 fingerprinting and does not implement plain HTTP requests. HTTP URLs throw `NotSupportedException`.
+
+**Q: Why does `GetResponse` return `null` instead of throwing?**
+A: The high-level client is designed to be convenient for scraping: network/proxy errors return `null` (and print the message to the console). For strict exception behavior, use `TlsHttpClient.GetResponse(...)`.
+
+**Q: Where is the merged Cookie after `GetResponse`?**
+A: In `HttpResponse.Cookie`. `GetContent` returns only the body; use `GetResponse` if you need cookies, status code, or response headers. Low-level `TlsHttpClient` does not parse cookies, so its `Cookie` is empty.
+
+**Q: Why is `GetContentAsync` implemented with `Task.Run`?**
+A: BouncyCastle TLS handshake and stream I/O are synchronous blocking operations. `Task.Run` moves them to the thread pool so the calling thread is not blocked.
+
+**Q: Is it safe to call from multiple threads?**
+A: Yes. Request-level state is local to each request, and preset clients are stateless. Set `DefaultProxy` / `TimeoutMilliseconds` once at startup, and do not mutate headers passed to an in-flight request.
+
+**Q: The request returns 403, what should I try?**
+A: Check that headers match the selected browser, try another `BrowserProfile`, and update the ClientHello constants under `Tls/` if the target's fingerprint rules have changed.
+
+## Changelog
+
+### 1.0.2
+- **Docs**: Expanded English and Chinese README with rationale, use cases, core API tables, configuration, FAQ, and changelog.
+
+### 1.0.1
+- **Fix**: Language switch links in README use absolute GitHub URLs so they work on NuGet.
+- **Docs**: Updated `RepositoryUrl` to the actual GitHub repository.
+
+### 1.0.0
+- Initial release: Firefox 146 / Chrome 120 / Safari 16 / Curl profiles, `BrowserHttpClient`, `HttpResponse.Cookie`, HTTP/2, HPACK/Huffman, gzip/deflate/br decompression, redirects, cookies, HTTP/HTTPS/SOCKS5 proxies.
 
 ## License
 

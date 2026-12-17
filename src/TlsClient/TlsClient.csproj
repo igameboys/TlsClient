@@ -10,7 +10,7 @@
 
     <!-- NuGet 包信息：发布前请将 RepositoryUrl 改成你自己的 GitHub 仓库地址 -->
     <PackageId>TlsClient</PackageId>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Authors>TlsClient contributors</Authors>
     <Description>Pure C# HTTPS client with browser-like TLS and HTTP/2 fingerprints (Firefox / Chrome / Safari / curl) for .NET.</Description>
     <PackageTags>tls;fingerprint;http2;firefox;chrome;safari;curl;cloudflare;ja3;ja4;https;bouncycastle</PackageTags>
