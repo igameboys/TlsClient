@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net472;netstandard2.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>TlsClient</RootNamespace>
+    <AssemblyName>TlsClient</AssemblyName>
+
+    <!-- NuGet 包信息：发布前请将 RepositoryUrl 改成你自己的 GitHub 仓库地址 -->
+    <PackageId>TlsClient</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>TlsClient contributors</Authors>
+    <Description>Pure C# HTTPS client with browser-like TLS and HTTP/2 fingerprints (Firefox / Chrome / Safari / curl) for .NET.</Description>
+    <PackageTags>tls;fingerprint;http2;firefox;chrome;safari;curl;cloudflare;ja3;ja4;https;bouncycastle</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/your-name/TlsClient</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- net472 / netstandard2.0 没有内置 BrotliStream，使用纯 C# 实现；net8.0 使用框架自带实现 -->
+    <PackageReference Include="BrotliSharpLib" Version="0.3.3" Condition="'$(TargetFramework)' == 'net472' or '$(TargetFramework)' == 'netstandard2.0'" />
+    <!-- 非 Windows 环境 / 缺少 .NET Framework 4.7.2 目标包时提供引用程序集 -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net472'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.zh-CN.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

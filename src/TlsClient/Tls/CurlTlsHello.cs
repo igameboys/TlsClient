@@ -1,0 +1,53 @@
+using Org.BouncyCastle.Tls;
+using Org.BouncyCastle.Tls.Crypto;
+using System;
+using System.Collections.Generic;
+using TlsClient.Internal;
+
+namespace TlsClient.Tls
+{
+    /// <summary>
+    /// 对齐 curl.exe（Windows Schannel）的 TLS 1.2 ClientHello 指纹：
+    /// 21 个密码套件（固定顺序）+ 8 个扩展（固定顺序和原始字节），不带 TLS 1.3 的 key_share / supported_versions。
+    /// 常量来自对 curl.exe 实际握手的抓包；改动任意一项都可能被 Cloudflare 断开连接。
+    /// </summary>
+    internal sealed class CurlTlsHello : BrowserTlsHello
+    {
+        public CurlTlsHello(TlsCrypto crypto, string host) : base(crypto, host)
+        {
+        }
+
+        /// <summary>只提供 TLS 1.2。</summary>
+        public override ProtocolVersion[] GetProtocolVersions()
+        {
+            return new[] { ProtocolVersion.TLSv12 };
+        }
+
+        /// <summary>curl.exe 抓包中的 21 个密码套件，顺序固定。</summary>
+        public override int[] GetCipherSuites()
+        {
+            return new[]
+            {
+                0xC02C, 0xC02B, 0xC030, 0xC02F, 0x009F, 0x009E, 0xC024, 0xC023,
+                0xC028, 0xC027, 0xC00A, 0xC009, 0xC014, 0xC013, 0x009D, 0x009C,
+                0x003D, 0x003C, 0x0035, 0x002F, 0x000A
+            };
+        }
+
+        /// <summary>curl.exe 的 8 个扩展，顺序和内容均保持原始抓包值。</summary>
+        public override IDictionary<int, byte[]> GetClientExtensions()
+        {
+            return new Dictionary<int, byte[]>
+            {
+                { 0, TlsHelloBuilder.BuildServerNameExtension(Host) },    // server_name
+                { 10, TlsHelloBuilder.ParseHex("0006001D00170018") },      // supported_groups: x25519, secp256r1, secp384r1
+                { 11, TlsHelloBuilder.ParseHex("0100") },                  // ec_point_formats: uncompressed
+                { 13, TlsHelloBuilder.ParseHex("0012040105010201040305030203020206010603") }, // signature_algorithms
+                { 35, Array.Empty<byte>() },                              // session_ticket
+                { 16, TlsHelloBuilder.ParseHex("000908687474702f312e31") }, // ALPN: http/1.1
+                { 23, Array.Empty<byte>() },                              // extended_master_secret
+                { 65281, new byte[] { 0x00 } }                            // renegotiation_info
+            };
+        }
+    }
+}
