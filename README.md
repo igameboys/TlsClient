@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Target Frameworks](https://img.shields.io/badge/.NET-net472%20%7C%20netstandard2.0%20%7C%20net8.0-blue.svg)](https://dotnet.microsoft.com)
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](https://github.com/igameboys/TlsClient/blob/master/README.zh-CN.md)
 
 A pure C# HTTPS client library with no dependency on `curl.exe`, local proxy programs, or native DLLs. It uses BouncyCastle for TLS handshakes and includes a minimal HTTP/2 client, providing browser-like TLS / HTTP2 fingerprints for Firefox, Chrome, Safari, and Curl. It is suitable for HTTPS scraping scenarios that need consistent browser fingerprints.
 
@@ -216,7 +216,7 @@ dotnet build src/TlsClient/TlsClient.csproj -c Release
 
 ## Pack and Publish to NuGet
 
-1. Update `RepositoryUrl` in `src/TlsClient/TlsClient.csproj` to your GitHub repository URL.
+1. Confirm `RepositoryUrl` in `src/TlsClient/TlsClient.csproj` points to your GitHub repository.
 2. Pack:
 
 ```bash
@@ -226,7 +226,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.0.1.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -238,7 +238,7 @@ git init
 git add .
 git commit -m "feat: initial TlsClient library"
 git branch -M main
-git remote add origin https://github.com/your-name/TlsClient.git
+git remote add origin https://github.com/igameboys/TlsClient.git
 git push -u origin main
 ```
 

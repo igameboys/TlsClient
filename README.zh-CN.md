@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Target Frameworks](https://img.shields.io/badge/.NET-net472%20%7C%20netstandard2.0%20%7C%20net8.0-blue.svg)](https://dotnet.microsoft.com)
 
-[English](README.md) | 简体中文
+[English](https://github.com/igameboys/TlsClient/blob/master/README.md) | 简体中文
 
 纯 C# 的 HTTPS 客户端库，不依赖 `curl.exe`、本地代理程序或 native DLL。内置 BouncyCastle TLS 握手与极简 HTTP/2 客户端，提供 Firefox、Chrome、Safari、Curl 风格的 TLS / HTTP2 指纹，适合需要保持浏览器指纹一致性的 HTTPS 抓取场景。
 
@@ -216,7 +216,7 @@ dotnet build src/TlsClient/TlsClient.csproj -c Release
 
 ## 打包与发布到 NuGet
 
-1. 将 `src/TlsClient/TlsClient.csproj` 中的 `RepositoryUrl` 改成你的 GitHub 仓库地址。
+1. 确认 `src/TlsClient/TlsClient.csproj` 中的 `RepositoryUrl` 已指向你的 GitHub 仓库地址。
 2. 打包：
 
 ```bash
@@ -226,7 +226,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.0.1.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -238,7 +238,7 @@ git init
 git add .
 git commit -m "feat: initial TlsClient library"
 git branch -M main
-git remote add origin https://github.com/your-name/TlsClient.git
+git remote add origin https://github.com/igameboys/TlsClient.git
 git push -u origin main
 ```
 
