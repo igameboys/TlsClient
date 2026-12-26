@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -22,35 +21,48 @@ namespace TlsClient.Http.Hpack
 
         private static readonly Node Root = BuildTree();
 
-        /// <summary>将 Huffman 编码字节流解码为 UTF-8 字符串。</summary>
+        /// <summary>将 Huffman 编码字节流解码为 UTF-8 字符串，并校验尾部 padding。</summary>
         public static string Decode(byte[] data)
         {
-            var output = new List<byte>(data.Length * 2);
+            byte[] output = new byte[data.Length * 2 + 1];
+            int count = 0;
+            int bitIndex = 0;
+            int lastSymbolEnd = 0;
             Node node = Root;
+
             for (int i = 0; i < data.Length; i++)
-                DecodeByte(data[i], ref node, output);
-            return Encoding.UTF8.GetString(output.ToArray());
-        }
-
-        private static void DecodeByte(byte value, ref Node node, List<byte> output)
-        {
-            for (int bit = 7; bit >= 0; bit--)
             {
-                node = ((value >> bit) & 1) == 0 ? node.Left : node.Right;
-                if (node == null)
-                    throw new IOException("HPACK Huffman 解码失败");
-                TryEmitSymbol(ref node, output);
+                byte value = data[i];
+                for (int bit = 7; bit >= 0; bit--, bitIndex++)
+                {
+                    node = ((value >> bit) & 1) == 0 ? node.Left : node.Right;
+                    if (node == null)
+                        throw new IOException("HPACK Huffman 解码失败");
+                    if (node.Symbol >= 0)
+                    {
+                        if (node.Symbol == EosSymbol)
+                            throw new IOException("HPACK Huffman 遇到 EOS");
+                        output[count++] = (byte)node.Symbol;
+                        lastSymbolEnd = bitIndex + 1;
+                        node = Root;
+                    }
+                }
             }
+
+            int paddingBits = bitIndex - lastSymbolEnd;
+            if (paddingBits >= 8 || !AreTrailingBitsSet(data, lastSymbolEnd))
+                throw new IOException("HPACK Huffman padding 非法");
+            return Encoding.UTF8.GetString(output, 0, count);
         }
 
-        private static void TryEmitSymbol(ref Node node, List<byte> output)
+        private static bool AreTrailingBitsSet(byte[] data, int startBit)
         {
-            if (node.Symbol < 0)
-                return;
-            if (node.Symbol == EosSymbol)
-                throw new IOException("HPACK Huffman 遇到 EOS");
-            output.Add((byte)node.Symbol);
-            node = Root;
+            for (int i = startBit; i < data.Length * 8; i++)
+            {
+                if (((data[i >> 3] >> (7 - (i & 7))) & 1) == 0)
+                    return false;
+            }
+            return true;
         }
 
         private static Node BuildTree()

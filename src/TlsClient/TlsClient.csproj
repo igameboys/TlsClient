@@ -10,7 +10,7 @@
 
     <!-- NuGet 包信息：发布前请将 RepositoryUrl 改成你自己的 GitHub 仓库地址 -->
     <PackageId>TlsClient</PackageId>
-    <Version>1.0.3</Version>
+    <Version>1.1.0</Version>
     <Authors>TlsClient contributors</Authors>
     <Description>Pure C# HTTPS client with browser-like TLS and HTTP/2 fingerprints (Firefox / Chrome / Safari / curl) for .NET.</Description>
     <PackageTags>tls;fingerprint;http2;firefox;chrome;safari;curl;cloudflare;ja3;ja4;https;bouncycastle</PackageTags>
@@ -18,8 +18,8 @@
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/igameboys/TlsClient</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- 开启公共 API XML 文档检查，所有公开成员必须有中文文档注释 -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
@@ -37,6 +37,11 @@
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\README.zh-CN.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 允许单元测试直接验证协议内部实现，不扩大公共 API 表面 -->
+    <InternalsVisibleTo Include="TlsClient.Tests" />
   </ItemGroup>
 
 </Project>

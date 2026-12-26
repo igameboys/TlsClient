@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -17,36 +18,41 @@ namespace TlsClient.Http.Hpack
         /// <summary>解码一个完整头块（可由 HEADERS + CONTINUATION 拼接而来）。</summary>
         public List<KeyValuePair<string, string>> Decode(byte[] data)
         {
+            return Decode(data, data.Length);
+        }
+
+        /// <summary>解码头块的前 length 个字节，支持直接传入缓冲区的有效区段。</summary>
+        public List<KeyValuePair<string, string>> Decode(byte[] data, int length)
+        {
             var result = new List<KeyValuePair<string, string>>();
             int position = 0;
-            while (position < data.Length)
+            while (position < length)
             {
-                if (IsTableSizeUpdate(data, position))
+                if (IsTableSizeUpdate(data[position]))
                 {
-                    UpdateMaxSize(DecodeInteger(data, ref position, 5));
+                    UpdateMaxSize(DecodeInteger(data, ref position, length, 5));
                     continue;
                 }
-                result.Add(DecodeField(data, ref position));
+                result.Add(DecodeField(data, ref position, length));
             }
             return result;
         }
 
-        private static bool IsTableSizeUpdate(byte[] data, int position)
+        private static bool IsTableSizeUpdate(int firstByte)
         {
-            int firstByte = data[position];
             return (firstByte & 0x80) == 0 && (firstByte & 0x40) == 0 && (firstByte & 0x20) != 0;
         }
 
-        private KeyValuePair<string, string> DecodeField(byte[] data, ref int position)
+        private KeyValuePair<string, string> DecodeField(byte[] data, ref int position, int length)
         {
             int firstByte = data[position];
             if ((firstByte & 0x80) != 0)
-                return GetEntry(DecodeInteger(data, ref position, 7));
+                return GetEntry(DecodeInteger(data, ref position, length, 7));
 
             bool isIncremental = (firstByte & 0x40) != 0;
-            int nameIndex = DecodeInteger(data, ref position, isIncremental ? 6 : 4);
-            string name = nameIndex == 0 ? DecodeString(data, ref position) : GetEntry(nameIndex).Key;
-            string value = DecodeString(data, ref position);
+            int nameIndex = DecodeInteger(data, ref position, length, isIncremental ? 6 : 4);
+            string name = nameIndex == 0 ? DecodeString(data, ref position, length) : GetEntry(nameIndex).Key;
+            string value = DecodeString(data, ref position, length);
             if (isIncremental)
                 AddDynamic(name, value);
             return new KeyValuePair<string, string>(name, value);
@@ -108,42 +114,50 @@ namespace TlsClient.Http.Hpack
             return Encoding.UTF8.GetByteCount(name) + Encoding.UTF8.GetByteCount(value) + 32;
         }
 
-        private static int DecodeInteger(byte[] data, ref int position, int prefixBits)
+        private static int DecodeInteger(byte[] data, ref int position, int length, int prefixBits)
         {
-            if (position >= data.Length)
+            if (position >= length)
                 throw new IOException("HPACK 整数不完整");
             int mask = (1 << prefixBits) - 1;
-            int value = data[position++] & mask;
+            long value = data[position++] & mask;
             if (value < mask)
-                return value;
+                return (int)value;
 
             int shift = 0;
-                while (true)
-                {
-                    if (position >= data.Length)
-                        throw new IOException("HPACK 整数不完整");
-                    byte currentByte = data[position++];
-                    value += (currentByte & 0x7F) << shift;
-                    if ((currentByte & 0x80) == 0)
-                        return value;
-                    shift += 7;
-                    if (shift > 28)
-                        throw new IOException("HPACK 整数过长");
-                }
+            while (true)
+            {
+                if (shift > 28)
+                    throw new IOException("HPACK 整数过长");
+                if (position >= length)
+                    throw new IOException("HPACK 整数不完整");
+                byte currentByte = data[position++];
+                value += (long)(currentByte & 0x7F) << shift;
+                if (value > int.MaxValue)
+                    throw new IOException("HPACK 整数过长");
+                if ((currentByte & 0x80) == 0)
+                    return (int)value;
+                shift += 7;
+            }
         }
 
-        private static string DecodeString(byte[] data, ref int position)
+        private static string DecodeString(byte[] data, ref int position, int length)
         {
-            if (position >= data.Length)
+            if (position >= length)
                 throw new IOException("HPACK 字符串不完整");
             bool isHuffman = (data[position] & 0x80) != 0;
-            int length = DecodeInteger(data, ref position, 7);
-            if (length < 0 || position + length > data.Length)
+            int stringLength = DecodeInteger(data, ref position, length, 7);
+            if (stringLength < 0 || position + stringLength > length)
                 throw new IOException("HPACK 字符串长度越界");
-            byte[] bytes = new byte[length];
-            System.Buffer.BlockCopy(data, position, bytes, 0, length);
-            position += length;
-            return isHuffman ? HuffmanDecoder.Decode(bytes) : Encoding.UTF8.GetString(bytes);
+            if (isHuffman)
+            {
+                byte[] bytes = new byte[stringLength];
+                Buffer.BlockCopy(data, position, bytes, 0, stringLength);
+                position += stringLength;
+                return HuffmanDecoder.Decode(bytes);
+            }
+            string result = Encoding.UTF8.GetString(data, position, stringLength);
+            position += stringLength;
+            return result;
         }
     }
 }

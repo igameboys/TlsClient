@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -11,51 +12,108 @@ namespace TlsClient.Http
 {
     /// <summary>
     /// 按响应头 Content-Encoding 解压响应体，支持 gzip / deflate / br。
+    /// 提供流式入口以支持边读取边解压，避免保留整份压缩副本。
     /// </summary>
     internal static class ResponseDecompressor
     {
         public static byte[] Decompress(byte[] data, IReadOnlyDictionary<string, string> headers)
         {
+            return Decompress(data, data.Length, headers);
+        }
+
+        public static byte[] Decompress(byte[] data, int length, IReadOnlyDictionary<string, string> headers)
+        {
+            using (var input = new MemoryStream(data, 0, length, false))
+            using (Stream decompressed = CreateDecompressionStream(input, headers))
+            using (var output = new MemoryStream())
+            {
+                decompressed.CopyTo(output);
+                return output.ToArray();
+            }
+        }
+
+        /// <summary>根据 Content-Encoding 包装解压流；无需解压时直接返回输入流。</summary>
+        public static Stream CreateDecompressionStream(Stream input, IReadOnlyDictionary<string, string> headers)
+        {
             string contentEncoding;
-            if (!headers.TryGetValue("Content-Encoding", out contentEncoding) || string.IsNullOrWhiteSpace(contentEncoding))
-                return data;
+            if (headers == null || !headers.TryGetValue("Content-Encoding", out contentEncoding) || string.IsNullOrWhiteSpace(contentEncoding))
+                return input;
 
             string encoding = contentEncoding.Trim().ToLowerInvariant();
             if (encoding == "identity")
-                return data;
+                return input;
             if (encoding == "gzip" || encoding == "x-gzip")
-                return ReadAll(new GZipStream(new MemoryStream(data), CompressionMode.Decompress));
+                return new GZipStream(input, CompressionMode.Decompress);
             if (encoding == "deflate")
-                return DecompressDeflate(data);
+                return CreateDeflateStream(input);
             if (encoding == "br")
-                return ReadAll(new BrotliStream(new MemoryStream(data), CompressionMode.Decompress));
-            throw new System.NotSupportedException("不支持的 Content-Encoding: " + contentEncoding);
+                return new BrotliStream(input, CompressionMode.Decompress);
+            throw new NotSupportedException("不支持的 Content-Encoding: " + contentEncoding);
         }
 
-        private static byte[] DecompressDeflate(byte[] data)
+        /// <summary>先检测 RFC 1950 zlib 头再区分 zlib / raw deflate，避免异常重试与误解码。</summary>
+        private static Stream CreateDeflateStream(Stream input)
         {
-            // 先按原始 deflate 解；失败再按 RFC 1950 的 zlib 包装（跳过 2 字节头）解
-            try
-            {
-                return ReadAll(new DeflateStream(new MemoryStream(data), CompressionMode.Decompress));
-            }
-            catch (InvalidDataException)
-            {
-                if (data.Length <= 2)
-                    throw;
-                using (var stream = new MemoryStream(data, 2, data.Length - 2))
-                using (var deflate = new DeflateStream(stream, CompressionMode.Decompress))
-                    return ReadAll(deflate);
-            }
+            int first = input.ReadByte();
+            if (first < 0)
+                return new MemoryStream(Array.Empty<byte>(), false);
+            int second = input.ReadByte();
+            if (second < 0)
+                throw new InvalidDataException("不完整的 deflate 数据");
+
+            bool isZlib = (first & 0x0F) == 8
+                && (first >> 4) <= 7
+                && (((first << 8) + second) % 31) == 0;
+            Stream deflateInput = isZlib ? input : new PrefixStream((byte)first, (byte)second, input);
+            return new DeflateStream(deflateInput, CompressionMode.Decompress);
         }
 
-        private static byte[] ReadAll(Stream stream)
+        /// <summary>把已读取的 2 个字节重新放回读取流前面的只读流包装。</summary>
+        private sealed class PrefixStream : Stream
         {
-            using (stream)
-            using (var output = new MemoryStream())
+            private readonly byte[] _prefix;
+            private readonly Stream _inner;
+            private int _prefixOffset;
+
+            public PrefixStream(byte first, byte second, Stream inner)
             {
-                stream.CopyTo(output);
-                return output.ToArray();
+                _prefix = new[] { first, second };
+                _inner = inner;
+            }
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                if (_prefixOffset < _prefix.Length)
+                {
+                    int available = _prefix.Length - _prefixOffset;
+                    int toCopy = Math.Min(count, available);
+                    Buffer.BlockCopy(_prefix, _prefixOffset, buffer, offset, toCopy);
+                    _prefixOffset += toCopy;
+                    return toCopy;
+                }
+                return _inner.Read(buffer, offset, count);
+            }
+
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                    _inner.Dispose();
+                base.Dispose(disposing);
             }
         }
     }

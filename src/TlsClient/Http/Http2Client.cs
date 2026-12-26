@@ -14,7 +14,10 @@ namespace TlsClient.Http
     /// </summary>
     internal static class Http2Client
     {
-        private const string ConnectionPreface = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+        private static readonly byte[] ConnectionPrefaceBytes = Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+        private static readonly byte[] FirefoxSettingsPayload = BuildSettingsPayload(Http2Profile.Firefox);
+        private static readonly byte[] ChromeSettingsPayload = BuildSettingsPayload(Http2Profile.Chrome);
+        private static readonly byte[] SafariSettingsPayload = BuildSettingsPayload(Http2Profile.Safari);
         private const int StreamId = 1;
         private const int FrameData = 0x0;
         private const int FrameHeaders = 0x1;
@@ -37,7 +40,10 @@ namespace TlsClient.Http
             var state = new Http2ResponseState();
             while (!state.EndStream)
                 ProcessFrame(connection, connection.ReadFrame(), state);
-            return HttpResponseReader.CreateResponse(state.StatusCode, GetReasonPhrase(state.StatusCode), state.Headers, state.Body.ToArray());
+            IReadOnlyList<string> setCookieHeaders = state.SetCookieHeaders.Count > 0 ? state.SetCookieHeaders : null;
+            return HttpResponseReader.CreateResponse(
+                state.StatusCode, GetReasonPhrase(state.StatusCode), state.Headers,
+                state.Body.GetBuffer(), (int)state.Body.Length, setCookieHeaders);
         }
 
         /// <summary>合并写出前言、SETTINGS、连接级 WINDOW_UPDATE 和 HEADERS 帧。</summary>
@@ -45,8 +51,8 @@ namespace TlsClient.Http
         {
             using (var stream = new MemoryStream())
             {
-                AppendBytes(stream, Encoding.ASCII.GetBytes(ConnectionPreface));
-                AppendFrame(stream, FrameSettings, 0, 0, BuildSettingsPayload(profile));
+                AppendBytes(stream, ConnectionPrefaceBytes);
+                AppendFrame(stream, FrameSettings, 0, 0, GetSettingsPayload(profile));
                 AppendFrame(stream, 0x8, 0, 0, BuildUInt32Payload(profile.ConnectionWindowIncrement));
                 AppendFrame(stream, FrameHeaders, FlagEndHeaders | FlagEndStream, StreamId,
                     HpackEncoder.EncodeRequest(uri, headers, profile.PseudoHeaderOrder));
@@ -54,8 +60,19 @@ namespace TlsClient.Http
             }
         }
 
+        private static byte[] GetSettingsPayload(Http2Profile profile)
+        {
+            if (ReferenceEquals(profile, Http2Profile.Firefox))
+                return FirefoxSettingsPayload;
+            if (ReferenceEquals(profile, Http2Profile.Chrome))
+                return ChromeSettingsPayload;
+            if (ReferenceEquals(profile, Http2Profile.Safari))
+                return SafariSettingsPayload;
+            return BuildSettingsPayload(profile);
+        }
+
         /// <summary>按帧类型分发处理。</summary>
-        private static void ProcessFrame(Http2Connection connection, Http2Frame frame, Http2ResponseState state)
+        internal static void ProcessFrame(Http2Connection connection, Http2Frame frame, Http2ResponseState state)
         {
             switch (frame.Type)
             {
@@ -75,8 +92,8 @@ namespace TlsClient.Http
                     ProcessPing(connection, frame);
                     break;
                 case FrameGoAway:
-                    state.EndStream = true;
-                    break;
+                    // 业务规则：流尚未结束就收到 GOAWAY 说明响应被服务端中断，不能当作完整响应返回
+                    throw new IOException("HTTP/2 连接被服务端 GOAWAY 终止");
                 case FrameRstStream:
                     if (frame.StreamId == StreamId)
                         throw new IOException("HTTP/2 RST_STREAM received");
@@ -84,42 +101,41 @@ namespace TlsClient.Http
             }
         }
 
-        /// <summary>处理 DATA 帧：去掉 padding 后追加到响应体，并按需补发 WINDOW_UPDATE。</summary>
-        private static void ProcessData(Http2Connection connection, Http2Frame frame, Http2ResponseState state)
+        /// <summary>处理 DATA 帧：剥离 padding 后追加响应体，并按整帧载荷长度补发 WINDOW_UPDATE。</summary>
+        internal static void ProcessData(Http2Connection connection, Http2Frame frame, Http2ResponseState state)
         {
             if (frame.StreamId != StreamId)
                 return;
             int offset = 0;
             int length = frame.Payload.Length;
-            if ((frame.Flags & FlagPadded) != 0 && frame.Payload.Length > 0)
-            {
-                offset = 1;
-                length -= 1 + frame.Payload[0];
-            }
+            if ((frame.Flags & FlagPadded) != 0)
+                ApplyPadding(frame.Payload, ref offset, ref length);
             if (length > 0)
-            {
                 state.Body.Write(frame.Payload, offset, length);
-                if ((frame.Flags & FlagEndStream) == 0)
-                    SendWindowUpdate(connection, length);
+            if ((frame.Flags & FlagEndStream) == 0)
+            {
+                // RFC 7540 §6.9.1：流量控制按整个 DATA 帧载荷（含 padding）扣减，窗口更新也必须按整帧长度计算
+                SendWindowUpdate(connection, frame.Payload.Length);
             }
-            if ((frame.Flags & FlagEndStream) != 0)
+            else
+            {
                 state.EndStream = true;
+            }
         }
 
         /// <summary>处理 HEADERS 帧：去掉 padding / priority 后收集头块。</summary>
-        private static void ProcessHeaders(Http2Frame frame, Http2ResponseState state)
+        internal static void ProcessHeaders(Http2Frame frame, Http2ResponseState state)
         {
             if (frame.StreamId != StreamId)
                 return;
             int offset = 0;
             int length = frame.Payload.Length;
-            if ((frame.Flags & FlagPadded) != 0 && frame.Payload.Length > 0)
-            {
-                offset += 1;
-                length -= 1 + frame.Payload[0];
-            }
+            if ((frame.Flags & FlagPadded) != 0)
+                ApplyPadding(frame.Payload, ref offset, ref length);
             if ((frame.Flags & FlagPriority) != 0)
             {
+                if (length < 5)
+                    throw new IOException("HTTP/2 HEADERS 帧 priority 字段不完整");
                 offset += 5;
                 length -= 5;
             }
@@ -128,6 +144,21 @@ namespace TlsClient.Http
                 state.CompleteHeaderBlock();
             if ((frame.Flags & FlagEndStream) != 0)
                 state.EndStream = true;
+        }
+
+        /// <summary>校验并剥离帧首部的 padding：首字节表示 padding 长度，业务规则要求不得越出载荷。</summary>
+        /// <param name="payload">帧载荷。</param>
+        /// <param name="offset">起始偏移，方法会跳过 pad-length 字节。</param>
+        /// <param name="length">可用载荷长度，方法会扣除 pad-length 与 padding。</param>
+        private static void ApplyPadding(byte[] payload, ref int offset, ref int length)
+        {
+            if (length < 1)
+                throw new IOException("HTTP/2 帧 padding 长度字段缺失");
+            int padLength = payload[offset];
+            offset += 1;
+            if (padLength > length - 1)
+                throw new IOException("HTTP/2 帧 padding 越界");
+            length -= 1 + padLength;
         }
 
         /// <summary>处理 CONTINUATION 帧：头块跨帧时继续追加。</summary>
@@ -144,14 +175,14 @@ namespace TlsClient.Http
         private static void ProcessSettings(Http2Connection connection, Http2Frame frame)
         {
             if ((frame.Flags & 0x1) == 0)
-                WriteFrame(connection, FrameSettings, 0x1, 0, Array.Empty<byte>());
+                connection.WriteSettingsAck();
         }
 
         /// <summary>收到非 ACK 的 PING 帧时原样回复 ACK。</summary>
         private static void ProcessPing(Http2Connection connection, Http2Frame frame)
         {
             if ((frame.Flags & 0x1) == 0 && frame.Payload.Length == 8)
-                WriteFrame(connection, FramePing, 0x1, 0, frame.Payload);
+                connection.WritePingAck(frame.Payload);
         }
 
         /// <summary>按 <see cref="Http2Profile"/> 构造 SETTINGS 载荷。</summary>
@@ -187,21 +218,7 @@ namespace TlsClient.Http
         {
             if (increment <= 0)
                 return;
-            using (var stream = new MemoryStream())
-            {
-                AppendFrame(stream, 0x8, 0, 0, BuildUInt32Payload(increment));
-                AppendFrame(stream, 0x8, 0, StreamId, BuildUInt32Payload(increment));
-                connection.Write(stream.ToArray());
-            }
-        }
-
-        private static void WriteFrame(Http2Connection connection, int frameType, int flags, int streamId, byte[] payload)
-        {
-            using (var stream = new MemoryStream())
-            {
-                AppendFrame(stream, frameType, flags, streamId, payload);
-                connection.Write(stream.ToArray());
-            }
+            connection.WriteWindowUpdate(increment);
         }
 
         /// <summary>按 HTTP/2 帧格式写入 9 字节帧头 + 载荷。</summary>

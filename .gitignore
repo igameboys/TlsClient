@@ -4,5 +4,6 @@ artifacts/
 *.nupkg
 *.snupkg
 .vs/
+.workbuddy/
 *.user
 *.suo

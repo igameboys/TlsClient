@@ -13,25 +13,36 @@ namespace TlsClient.Tls
     /// </summary>
     internal sealed class CurlTlsHello : BrowserTlsHello
     {
-        public CurlTlsHello(TlsCrypto crypto, string host) : base(crypto, host)
+        private static readonly ProtocolVersion[] Versions = { ProtocolVersion.TLSv12 };
+        private static readonly int[] CipherSuites =
+        {
+            0xC02C, 0xC02B, 0xC030, 0xC02F, 0x009F, 0x009E, 0xC024, 0xC023,
+            0xC028, 0xC027, 0xC00A, 0xC009, 0xC014, 0xC013, 0x009D, 0x009C,
+            0x003D, 0x003C, 0x0035, 0x002F, 0x000A
+        };
+
+        private static readonly byte[] ExtSupportedGroups = TlsHelloBuilder.ParseHex("0006001D00170018");
+        private static readonly byte[] ExtEcPointFormats = TlsHelloBuilder.ParseHex("0100");
+        private static readonly byte[] ExtSignatureAlgorithms = TlsHelloBuilder.ParseHex("0012040105010201040305030203020206010603");
+        private static readonly byte[] ExtAlpn = TlsHelloBuilder.ParseHex("000908687474702f312e31");
+        private static readonly byte[] ExtRenegotiationInfo = { 0x00 };
+
+        /// <summary>构造 curl 指纹客户端；validateCertificate 为 true 时启用严格证书校验。</summary>
+        public CurlTlsHello(TlsCrypto crypto, string host, bool validateCertificate = false)
+            : base(crypto, host, validateCertificate)
         {
         }
 
         /// <summary>只提供 TLS 1.2。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
         {
-            return new[] { ProtocolVersion.TLSv12 };
+            return (ProtocolVersion[])Versions.Clone();
         }
 
         /// <summary>curl.exe 抓包中的 21 个密码套件，顺序固定。</summary>
         public override int[] GetCipherSuites()
         {
-            return new[]
-            {
-                0xC02C, 0xC02B, 0xC030, 0xC02F, 0x009F, 0x009E, 0xC024, 0xC023,
-                0xC028, 0xC027, 0xC00A, 0xC009, 0xC014, 0xC013, 0x009D, 0x009C,
-                0x003D, 0x003C, 0x0035, 0x002F, 0x000A
-            };
+            return (int[])CipherSuites.Clone();
         }
 
         /// <summary>curl.exe 的 8 个扩展，顺序和内容均保持原始抓包值。</summary>
@@ -40,13 +51,13 @@ namespace TlsClient.Tls
             return new Dictionary<int, byte[]>
             {
                 { 0, TlsHelloBuilder.BuildServerNameExtension(Host) },    // server_name
-                { 10, TlsHelloBuilder.ParseHex("0006001D00170018") },      // supported_groups: x25519, secp256r1, secp384r1
-                { 11, TlsHelloBuilder.ParseHex("0100") },                  // ec_point_formats: uncompressed
-                { 13, TlsHelloBuilder.ParseHex("0012040105010201040305030203020206010603") }, // signature_algorithms
+                { 10, ExtSupportedGroups },                               // supported_groups
+                { 11, ExtEcPointFormats },                                // ec_point_formats: uncompressed
+                { 13, ExtSignatureAlgorithms },                           // signature_algorithms
                 { 35, Array.Empty<byte>() },                              // session_ticket
-                { 16, TlsHelloBuilder.ParseHex("000908687474702f312e31") }, // ALPN: http/1.1
+                { 16, ExtAlpn },                                          // ALPN: http/1.1
                 { 23, Array.Empty<byte>() },                              // extended_master_secret
-                { 65281, new byte[] { 0x00 } }                            // renegotiation_info
+                { 65281, ExtRenegotiationInfo }                           // renegotiation_info
             };
         }
     }

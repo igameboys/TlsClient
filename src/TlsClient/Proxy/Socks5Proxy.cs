@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using TlsClient.Internal;
 
 namespace TlsClient.Proxy
 {
@@ -56,20 +57,27 @@ namespace TlsClient.Proxy
         }
 
         /// <summary>完成 SOCKS5 握手并请求代理连接目标主机。</summary>
-        public void Tunnel(NetworkStream stream, string targetHost, int targetPort)
+        /// <param name="stream">与代理相连的流。</param>
+        /// <param name="targetHost">目标主机（已为 punycode 形式）。</param>
+        /// <param name="targetPort">目标端口。</param>
+        /// <param name="timeoutMilliseconds">本地 DNS 解析超时（毫秒）。</param>
+        public void Tunnel(NetworkStream stream, string targetHost, int targetPort, int timeoutMilliseconds = 0)
         {
             NegotiateAuth(stream);
-            SendConnectRequest(stream, targetHost, targetPort);
+            SendConnectRequest(stream, targetHost, targetPort, timeoutMilliseconds);
             ReadConnectReply(stream);
         }
 
         // ---------- 认证 ----------
 
-        private void NegotiateAuth(NetworkStream stream)
+        /// <summary>协商认证方式：有凭据时仅通告用户名密码认证，防止代理静默降级。</summary>
+        /// <param name="stream">与 SOCKS5 代理相连的流。</param>
+        internal void NegotiateAuth(Stream stream)
         {
             bool hasCredentials = !string.IsNullOrEmpty(UserName);
+            // 业务规则：显式提供凭据时只通告用户名密码认证，避免代理降级为无认证而静默忽略凭据
             byte[] greeting = hasCredentials
-                ? new byte[] { Version, 2, MethodNoAuth, MethodUserPass }
+                ? new byte[] { Version, 1, MethodUserPass }
                 : new byte[] { Version, 1, MethodNoAuth };
             stream.Write(greeting, 0, greeting.Length);
 
@@ -90,7 +98,7 @@ namespace TlsClient.Proxy
             throw new IOException("SOCKS5 代理返回不支持的认证方式: " + reply[1]);
         }
 
-        private void SendUserPass(NetworkStream stream)
+        private void SendUserPass(Stream stream)
         {
             byte[] userBytes = Encoding.UTF8.GetBytes(UserName);
             byte[] passwordBytes = Encoding.UTF8.GetBytes(Password ?? "");
@@ -112,10 +120,10 @@ namespace TlsClient.Proxy
 
         // ---------- 连接目标 ----------
 
-        private void SendConnectRequest(NetworkStream stream, string targetHost, int targetPort)
+        private void SendConnectRequest(NetworkStream stream, string targetHost, int targetPort, int timeoutMilliseconds)
         {
             byte addressType;
-            byte[] address = BuildTargetAddress(targetHost, out addressType);
+            byte[] address = BuildTargetAddress(targetHost, timeoutMilliseconds, out addressType);
             byte[] request = new byte[4 + address.Length + 2];
             request[0] = Version;
             request[1] = CommandConnect;
@@ -127,11 +135,11 @@ namespace TlsClient.Proxy
             stream.Write(request, 0, request.Length);
         }
 
-        private byte[] BuildTargetAddress(string targetHost, out byte addressType)
+        private byte[] BuildTargetAddress(string targetHost, int timeoutMilliseconds, out byte addressType)
         {
             if (!RemoteDns)
             {
-                IPAddress ip = ResolveTarget(targetHost);
+                IPAddress ip = DnsResolver.Resolve(targetHost, timeoutMilliseconds);
                 addressType = ip.AddressFamily == AddressFamily.InterNetworkV6 ? AddressIPv6 : AddressIPv4;
                 return ip.GetAddressBytes();
             }
@@ -143,23 +151,6 @@ namespace TlsClient.Proxy
             address[0] = (byte)hostBytes.Length;
             hostBytes.CopyTo(address, 1);
             return address;
-        }
-
-        private static IPAddress ResolveTarget(string host)
-        {
-            IPAddress ip;
-            if (IPAddress.TryParse(host, out ip))
-                return ip;
-
-            IPAddress[] addresses = Dns.GetHostAddresses(host);
-            foreach (IPAddress address in addresses)
-            {
-                if (address.AddressFamily == AddressFamily.InterNetwork)
-                    return address;
-            }
-            if (addresses.Length > 0)
-                return addresses[0];
-            throw new IOException("无法解析目标域名: " + host);
         }
 
         private static void ReadConnectReply(NetworkStream stream)
@@ -182,7 +173,7 @@ namespace TlsClient.Proxy
             ReadExact(stream, skipLength); // 丢弃 BND.ADDR + BND.PORT
         }
 
-        private static byte[] ReadExact(NetworkStream stream, int count)
+        private static byte[] ReadExact(Stream stream, int count)
         {
             byte[] buffer = new byte[count];
             int offset = 0;

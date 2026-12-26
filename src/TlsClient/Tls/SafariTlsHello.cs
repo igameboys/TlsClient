@@ -12,37 +12,52 @@ namespace TlsClient.Tls
     /// </summary>
     internal sealed class SafariTlsHello : BrowserTlsHello
     {
-        public SafariTlsHello(TlsCrypto crypto, string host) : base(crypto, host)
+        private static readonly ProtocolVersion[] Versions =
+        {
+            ProtocolVersion.TLSv13, ProtocolVersion.TLSv12,
+            ProtocolVersion.TLSv11, ProtocolVersion.TLSv10
+        };
+        private static readonly int[] CipherSuites =
+        {
+            0x1301, 0x1302, 0x1303,
+            0xC02C, 0xC02B, 0xCCA9, 0xC030, 0xC02F, 0xCCA8,
+            0xC00A, 0xC009, 0xC014, 0xC013,
+            0x009D, 0x009C, 0x0035, 0x002F,
+            0xC008, 0xC012, 0x000A
+        };
+        private static readonly IList<int> KeyShareGroups = Array.AsReadOnly(new[] { NamedGroup.x25519 });
+
+        private static readonly byte[] ExtSupportedGroups = TlsHelloBuilder.ParseHex("0008001d001700180019");
+        private static readonly byte[] ExtEcPointFormats = TlsHelloBuilder.ParseHex("0100");
+        private static readonly byte[] ExtAlpn = TlsHelloBuilder.ParseHex("000c02683208687474702f312e31");
+        private static readonly byte[] ExtStatusRequest = TlsHelloBuilder.ParseHex("0100000000");
+        private static readonly byte[] ExtSignatureAlgorithms = TlsHelloBuilder.ParseHex("00140403080404010503020308050501080606010201");
+        private static readonly byte[] ExtPskKeyExchangeModes = TlsHelloBuilder.ParseHex("0101");
+        private static readonly byte[] ExtCompressCertificate = TlsHelloBuilder.ParseHex("020001");
+        private static readonly byte[] ExtRenegotiationInfo = { 0x00 };
+
+        /// <summary>构造 Safari 指纹客户端；validateCertificate 为 true 时启用严格证书校验。</summary>
+        public SafariTlsHello(TlsCrypto crypto, string host, bool validateCertificate = false)
+            : base(crypto, host, validateCertificate)
         {
         }
 
         /// <summary>支持 TLS 1.3 至 TLS 1.0。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
         {
-            return new[]
-            {
-                ProtocolVersion.TLSv13, ProtocolVersion.TLSv12,
-                ProtocolVersion.TLSv11, ProtocolVersion.TLSv10
-            };
+            return (ProtocolVersion[])Versions.Clone();
         }
 
         /// <summary>Safari 16 的密码套件列表，顺序固定。</summary>
         public override int[] GetCipherSuites()
         {
-            return new[]
-            {
-                0x1301, 0x1302, 0x1303,
-                0xC02C, 0xC02B, 0xCCA9, 0xC030, 0xC02F, 0xCCA8,
-                0xC00A, 0xC009, 0xC014, 0xC013,
-                0x009D, 0x009C, 0x0035, 0x002F,
-                0xC008, 0xC012, 0x000A
-            };
+            return (int[])CipherSuites.Clone();
         }
 
         /// <summary>Safari 首轮 key_share 只携带 x25519。</summary>
         public override IList<int> GetEarlyKeyShareGroups()
         {
-            return new List<int> { NamedGroup.x25519 };
+            return KeyShareGroups;
         }
 
         /// <summary>
@@ -55,17 +70,17 @@ namespace TlsClient.Tls
             {
                 { 0, TlsHelloBuilder.BuildServerNameExtension(Host) },                 // server_name
                 { 23, Array.Empty<byte>() },                                            // extended_master_secret
-                { 65281, new byte[] { 0x00 } },                                         // renegotiation_info
-                { 10, TlsHelloBuilder.ParseHex("0008001d001700180019") },               // supported_groups: x25519, secp256r1/384/521
-                { 11, TlsHelloBuilder.ParseHex("0100") },                               // ec_point_formats: uncompressed
-                { 16, TlsHelloBuilder.ParseHex("000c02683208687474702f312e31") },       // ALPN: h2, http/1.1
-                { 5, TlsHelloBuilder.ParseHex("0100000000") },                          // status_request: ocsp
-                { 13, TlsHelloBuilder.ParseHex("00140403080404010503020308050501080606010201") }, // signature_algorithms
+                { 65281, ExtRenegotiationInfo },                                        // renegotiation_info
+                { 10, ExtSupportedGroups },                                             // supported_groups
+                { 11, ExtEcPointFormats },                                              // ec_point_formats: uncompressed
+                { 16, ExtAlpn },                                                        // ALPN: h2, http/1.1
+                { 5, ExtStatusRequest },                                                // status_request: ocsp
+                { 13, ExtSignatureAlgorithms },                                         // signature_algorithms
                 { 18, Array.Empty<byte>() },                                            // signed_certificate_timestamp
                 { 51, Array.Empty<byte>() },                                            // key_share（占位）
-                { 45, TlsHelloBuilder.ParseHex("0101") },                               // psk_key_exchange_modes: psk_dhe_ke
+                { 45, ExtPskKeyExchangeModes },                                         // psk_key_exchange_modes: psk_dhe_ke
                 { 43, Array.Empty<byte>() },                                            // supported_versions（占位）
-                { 27, TlsHelloBuilder.ParseHex("020001") },                             // compress_certificate: zlib
+                { 27, ExtCompressCertificate },                                         // compress_certificate: zlib
                 { 21, Array.Empty<byte>() }                                             // padding
             };
         }

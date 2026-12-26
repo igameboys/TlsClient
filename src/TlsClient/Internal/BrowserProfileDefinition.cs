@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace TlsClient.Internal
 {
@@ -56,33 +55,85 @@ namespace TlsClient.Internal
                 foreach (var header in headers)
                     AddNormalizedHeader(result, header);
             }
-            EnsureDefaultHeaders(result);
-            EnsureClientHints(result);
+            EnsureDefaultHeadersAndClientHints(result);
             return result;
         }
 
+        /// <summary>规范化单个请求头并按名称去重，避免重复头破坏 HTTP/2 指纹校验。</summary>
         private void AddNormalizedHeader(List<KeyValuePair<string, string>> result, KeyValuePair<string, string> header)
         {
             string lowerKey = header.Key.ToLowerInvariant();
-            if (_removeClientHintHeaders && lowerKey.StartsWith("sec-ch-ua"))
+            if (_removeClientHintHeaders && lowerKey.StartsWith("sec-ch-ua", StringComparison.Ordinal))
                 return;
-            result.Add(new KeyValuePair<string, string>(header.Key, NormalizeValue(lowerKey, header.Value)));
-        }
-
-        private void EnsureDefaultHeaders(List<KeyValuePair<string, string>> headers)
-        {
-            if (!headers.Any(h => string.Equals(h.Key, "user-agent", StringComparison.OrdinalIgnoreCase)))
-                headers.Add(new KeyValuePair<string, string>("user-agent", DefaultUserAgent));
-            if (!headers.Any(h => string.Equals(h.Key, "accept-encoding", StringComparison.OrdinalIgnoreCase)))
-                headers.Add(new KeyValuePair<string, string>("accept-encoding", DefaultAcceptEncoding));
-        }
-
-        private void EnsureClientHints(List<KeyValuePair<string, string>> headers)
-        {
-            foreach (var hint in _clientHints)
+            string value = NormalizeValue(lowerKey, header.Value);
+            int existing = result.FindIndex(h => string.Equals(h.Key, lowerKey, StringComparison.OrdinalIgnoreCase));
+            if (existing < 0)
             {
-                if (!headers.Any(h => string.Equals(h.Key, hint.Key, StringComparison.OrdinalIgnoreCase)))
-                    headers.Add(hint);
+                result.Add(new KeyValuePair<string, string>(header.Key, value));
+                return;
+            }
+            // 业务规则：Cookie 用 "; " 合并以保留全部键值对；其他同名头以最后一次为准
+            result[existing] = new KeyValuePair<string, string>(
+                result[existing].Key,
+                lowerKey == "cookie" ? JoinCookie(result[existing].Value, value) : value);
+        }
+
+        private static string JoinCookie(string oldValue, string value)
+        {
+            if (string.IsNullOrEmpty(oldValue))
+                return value ?? "";
+            if (string.IsNullOrEmpty(value))
+                return oldValue;
+            return oldValue + "; " + value;
+        }
+
+        private void EnsureDefaultHeadersAndClientHints(List<KeyValuePair<string, string>> headers)
+        {
+            bool hasUserAgent = false;
+            bool hasAcceptLanguage = false;
+            bool hasAcceptEncoding = false;
+            bool[] hintPresent = _clientHints.Length > 0 ? new bool[_clientHints.Length] : null;
+            for (int i = 0; i < headers.Count; i++)
+            {
+                string key = headers[i].Key;
+                if (string.Equals(key, "user-agent", StringComparison.OrdinalIgnoreCase))
+                    hasUserAgent = true;
+                else if (string.Equals(key, "accept-language", StringComparison.OrdinalIgnoreCase))
+                    hasAcceptLanguage = true;
+                else if (string.Equals(key, "accept-encoding", StringComparison.OrdinalIgnoreCase))
+                    hasAcceptEncoding = true;
+                MarkClientHints(hintPresent, key);
+            }
+            if (!hasUserAgent)
+                headers.Add(new KeyValuePair<string, string>("user-agent", DefaultUserAgent));
+            if (!hasAcceptLanguage)
+                headers.Add(new KeyValuePair<string, string>("accept-language", DefaultAcceptLanguage));
+            if (!hasAcceptEncoding)
+                headers.Add(new KeyValuePair<string, string>("accept-encoding", DefaultAcceptEncoding));
+            AppendMissingClientHints(headers, hintPresent);
+        }
+
+        /// <summary>标记调用方已显式提供的客户端提示头，避免重复补充。</summary>
+        private void MarkClientHints(bool[] hintPresent, string key)
+        {
+            if (hintPresent == null)
+                return;
+            for (int h = 0; h < _clientHints.Length; h++)
+            {
+                if (!hintPresent[h] && string.Equals(key, _clientHints[h].Key, StringComparison.OrdinalIgnoreCase))
+                    hintPresent[h] = true;
+            }
+        }
+
+        /// <summary>补充缺失的浏览器客户端提示头。</summary>
+        private void AppendMissingClientHints(List<KeyValuePair<string, string>> headers, bool[] hintPresent)
+        {
+            if (hintPresent == null)
+                return;
+            for (int h = 0; h < _clientHints.Length; h++)
+            {
+                if (!hintPresent[h])
+                    headers.Add(_clientHints[h]);
             }
         }
 

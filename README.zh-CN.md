@@ -70,7 +70,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.0.3" />
+<PackageReference Include="TlsClient" Version="1.1.0" />
 ```
 
 ## 快速开始
@@ -313,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.3.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.1.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -381,6 +381,12 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ## 更新日志
+
+### 1.1.0
+- **修复**：HTTP/2 WINDOW_UPDATE 帧缓冲区越界与 PING ACK 帧长度缺失；WINDOW_UPDATE 计入 DATA padding；补充帧长度/priority 边界校验与 GOAWAY 处理。
+- **修复**：HTTP 代理 CONNECT 保留响应头后多余字节；SOCKS5 有凭据时仅通告用户名密码认证；按 RFC 6265 处理 Cookie 域/路径/Secure/过期；IDN/punycode 主机名规范化；DNS 解析超时与请求整体超时。
+- **新增**：可选严格服务端证书校验、HTTPS 代理通用 TLS 握手；不可变 `TlsClientOptions`、`TlsClientSession` 与 `BrowserHttpClient.Create`，便于并发场景按实例隔离配置。
+- **质量**：新增 xUnit 单元测试与 CI `dotnet test`；开启公共 API XML 文档检查；新增 `.editorconfig`。
 
 ### 1.0.3
 - **文档**：中英文内容合并到单个 `README.md`，NuGet 页面通过页内锚点切换语言，无需跳转 GitHub。

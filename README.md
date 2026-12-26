@@ -74,7 +74,7 @@ Install-Package TlsClient
 `PackageReference`:
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.0.3" />
+<PackageReference Include="TlsClient" Version="1.1.0" />
 ```
 
 ### Quick Start
@@ -212,14 +212,17 @@ The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`
 | --- | --- |
 | `BrowserHttpClient.Firefox` / `.Chrome` / `.Safari` | Preset browser clients (Firefox 146 / Chrome 120 / Safari 16) |
 | `BrowserHttpClient.For(BrowserProfile)` | Gets the high-level client for a profile |
+| `BrowserHttpClient.ErrorLogger` | Optional `Action<Exception>` for errors/non-2xx logs; defaults to `Console.WriteLine` |
 | `Profile` | Current `BrowserProfile` |
 | `DefaultUserAgent` | Default User-Agent for the current profile |
 | `GetContent(url, headers = null)` | Sync request; returns response body (`""` on network/proxy error) |
 | `GetContent(url, headers, proxy)` | Sync request via proxy; returns response body |
 | `GetContentAsync(url, headers = null)` | Async request; returns `Task<string>` |
 | `GetContentAsync(url, headers, proxy)` | Async request via proxy; returns `Task<string>` |
+| `GetContentAsync(url, headers, proxy, cancellationToken)` | Async request with cancellation support |
 | `GetResponse(url, headers = null, proxy = null)` | Sync request; returns `HttpResponse` (`null` on network/proxy error) |
 | `GetResponseAsync(url, headers = null, proxy = null)` | Async request; returns `Task<HttpResponse>` |
+| `GetResponseAsync(url, headers, proxy, cancellationToken)` | Async request with cancellation support |
 
 #### `HttpResponse`
 
@@ -227,7 +230,8 @@ The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`
 | --- | --- |
 | `StatusCode` | HTTP status code |
 | `ReasonPhrase` | Reason phrase (filled in by HTTP/2 client when absent) |
-| `Headers` | Response headers (`IReadOnlyDictionary<string, string>`, case-insensitive) |
+| `Headers` | Response headers (`IReadOnlyDictionary<string, string>`, case-insensitive; `Set-Cookie` is not comma-joined) |
+| `SetCookieHeaders` | Individual raw `Set-Cookie` header values (`IReadOnlyList<string>`) |
 | `Body` | Decompressed response body text (UTF-8) |
 | `Cookie` | Merged cookies (incoming Cookie + response `Set-Cookie`); empty string for low-level calls |
 | `IsSuccessStatusCode` | Whether status code is 200–299 |
@@ -238,11 +242,12 @@ The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`
 | Member | Description |
 | --- | --- |
 | `DefaultProxy` | Optional default proxy for all low-level requests; `null` means direct connection |
-| `TimeoutMilliseconds` | TCP read/write timeout in milliseconds, default `20000` |
+| `TimeoutMilliseconds` | TCP connect / read / write timeout in milliseconds, default `20000` |
 | `GetResponse(url, headers, proxy, profile)` | Sync request; returns `HttpResponse`; throws on network/TLS errors |
-| `GetResponseAsync(...)` | Async version of `GetResponse` |
+| `GetResponse(url, headers, proxy, profile, cancellationToken)` | Sync request with cancellation support |
+| `GetResponseAsync(...)` | Async version of `GetResponse` (optional `CancellationToken` overload) |
 | `GetString(url, headers, proxy, profile)` | Sync request; returns body; throws on non-2xx |
-| `GetStringAsync(...)` | Async version of `GetString` |
+| `GetStringAsync(...)` | Async version of `GetString` (optional `CancellationToken` overload) |
 
 ### API Behavior
 
@@ -259,7 +264,7 @@ The low-level API defaults to `BrowserProfile.Curl`; specify `Firefox`, `Chrome`
 | Property | Default | Description |
 | --- | --- | --- |
 | `TlsHttpClient.DefaultProxy` | `null` | Default proxy for low-level requests; the per-request `proxy` parameter overrides it |
-| `TlsHttpClient.TimeoutMilliseconds` | `20000` | TCP read/write timeout in milliseconds |
+| `TlsHttpClient.TimeoutMilliseconds` | `20000` | TCP connect / read / write timeout in milliseconds |
 
 Recommended to set global properties once at startup and avoid changing them while requests are running.
 
@@ -284,8 +289,7 @@ Recommended to set global properties once at startup and avoid changing them whi
 
 Other rules:
 
-- If `User-Agent` is not provided, the profile's default UA is added automatically.
-- If `Accept-Encoding` is not provided, `gzip, deflate, br` is added automatically.
+- `User-Agent`, `Accept-Language`, and `Accept-Encoding` are normalized to the current browser's defaults to keep the fingerprint consistent (missing ones are added automatically).
 - If `Accept` is an HTML value, it is replaced with the current browser's default; business values such as `application/json` are preserved.
 - For full control over request headers, call the low-level `TlsHttpClient.GetResponse(...)` directly.
 
@@ -317,7 +321,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.3.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.1.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -365,6 +369,9 @@ A: In `HttpResponse.Cookie`. `GetContent` returns only the body; use `GetRespons
 **Q: Why is `GetContentAsync` implemented with `Task.Run`?**
 A: BouncyCastle TLS handshake and stream I/O are synchronous blocking operations. `Task.Run` moves them to the thread pool so the calling thread is not blocked.
 
+**Q: How do I cancel a request?**
+A: Pass a `CancellationToken` to the `...Async(..., cancellationToken)` overloads of `BrowserHttpClient` or `TlsHttpClient`. Cancellation closes the underlying socket to interrupt blocking TLS reads/writes and throws `OperationCanceledException`. To capture error and non-2xx logs, set `BrowserHttpClient.ErrorLogger`.
+
 **Q: Is it safe to call from multiple threads?**
 A: Yes. Request-level state is local to each request, and preset clients are stateless. Set `DefaultProxy` / `TimeoutMilliseconds` once at startup, and do not mutate headers passed to an in-flight request.
 
@@ -372,6 +379,12 @@ A: Yes. Request-level state is local to each request, and preset clients are sta
 A: Check that headers match the selected browser, try another `BrowserProfile`, and update the ClientHello constants under `Tls/` if the target's fingerprint rules have changed.
 
 ### Changelog
+
+#### 1.1.0
+- **Fix**: HTTP/2 WINDOW_UPDATE frame buffer overflow and missing PING ACK frame length; WINDOW_UPDATE now includes DATA padding; added frame-size/priority bounds checks and GOAWAY handling.
+- **Fix**: HTTP proxy CONNECT preserves trailing bytes; SOCKS5 offers only username/password auth when credentials are set; RFC 6265 Cookie domain/path/secure/expiry handling; IDN/punycode host normalization; bounded DNS resolution and whole-request timeout.
+- **Feature**: Optional strict server certificate validation and generic TLS handshake for HTTPS proxies; immutable `TlsClientOptions`, `TlsClientSession`, and `BrowserHttpClient.Create` for concurrency-safe instance configuration.
+- **Quality**: Added xUnit test suite with CI `dotnet test`; enabled public API XML documentation checks; added `.editorconfig`.
 
 #### 1.0.3
 - **Docs**: Bilingual README merged into a single `README.md` with in-page language anchors so NuGet shows both languages without jumping to GitHub.
@@ -458,7 +471,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.0.3" />
+<PackageReference Include="TlsClient" Version="1.1.0" />
 ```
 
 ### 快速开始
@@ -596,14 +609,17 @@ Console.WriteLine(response.Body);
 | --- | --- |
 | `BrowserHttpClient.Firefox` / `.Chrome` / `.Safari` | 预设浏览器客户端（Firefox 146 / Chrome 120 / Safari 16） |
 | `BrowserHttpClient.For(BrowserProfile)` | 按配置获取高层客户端 |
+| `BrowserHttpClient.ErrorLogger` | 可选 `Action<Exception>` 错误/非 2xx 日志回调；默认输出到控制台 |
 | `Profile` | 当前 `BrowserProfile` |
 | `DefaultUserAgent` | 当前配置的默认 User-Agent |
 | `GetContent(url, headers = null)` | 同步请求；返回响应文本（网络/代理异常返回 `""`） |
 | `GetContent(url, headers, proxy)` | 同步代理请求；返回响应文本 |
 | `GetContentAsync(url, headers = null)` | 异步请求；返回 `Task<string>` |
 | `GetContentAsync(url, headers, proxy)` | 异步代理请求；返回 `Task<string>` |
+| `GetContentAsync(url, headers, proxy, cancellationToken)` | 支持取消的异步代理请求 |
 | `GetResponse(url, headers = null, proxy = null)` | 同步请求；返回 `HttpResponse`（网络/代理异常返回 `null`） |
 | `GetResponseAsync(url, headers = null, proxy = null)` | 异步请求；返回 `Task<HttpResponse>` |
+| `GetResponseAsync(url, headers, proxy, cancellationToken)` | 支持取消的异步请求 |
 
 #### `HttpResponse`
 
@@ -611,7 +627,8 @@ Console.WriteLine(response.Body);
 | --- | --- |
 | `StatusCode` | HTTP 状态码 |
 | `ReasonPhrase` | 状态短语（HTTP/2 无短语时由客户端补全） |
-| `Headers` | 响应头（`IReadOnlyDictionary<string, string>`，键不区分大小写） |
+| `Headers` | 响应头（`IReadOnlyDictionary<string, string>`，键不区分大小写；`Set-Cookie` 不做逗号拼接） |
+| `SetCookieHeaders` | 逐条保留的原始 `Set-Cookie` 响应头（`IReadOnlyList<string>`） |
 | `Body` | 解压后的响应体文本（UTF-8） |
 | `Cookie` | 合并后的 Cookie（传入 Cookie + 响应 `Set-Cookie`）；底层调用为空字符串 |
 | `IsSuccessStatusCode` | 状态码是否在 200–299 |
@@ -622,11 +639,12 @@ Console.WriteLine(response.Body);
 | 成员 | 说明 |
 | --- | --- |
 | `DefaultProxy` | 底层请求的默认代理；`null` 表示直连 |
-| `TimeoutMilliseconds` | TCP 读写超时时间（毫秒），默认 `20000` |
+| `TimeoutMilliseconds` | TCP 连接、读写超时时间（毫秒），默认 `20000` |
 | `GetResponse(url, headers, proxy, profile)` | 同步请求；返回 `HttpResponse`；网络/TLS 异常直接抛出 |
-| `GetResponseAsync(...)` | `GetResponse` 的异步版本 |
+| `GetResponse(url, headers, proxy, profile, cancellationToken)` | 支持取消的同步请求 |
+| `GetResponseAsync(...)` | `GetResponse` 的异步版本（提供 `CancellationToken` 重载） |
 | `GetString(url, headers, proxy, profile)` | 同步请求；返回响应文本；非 2xx 抛出异常 |
-| `GetStringAsync(...)` | `GetString` 的异步版本 |
+| `GetStringAsync(...)` | `GetString` 的异步版本（提供 `CancellationToken` 重载） |
 
 ### API 行为说明
 
@@ -643,7 +661,7 @@ Console.WriteLine(response.Body);
 | 属性 | 默认值 | 说明 |
 | --- | --- | --- |
 | `TlsHttpClient.DefaultProxy` | `null` | 底层请求默认代理；单次请求的 `proxy` 参数可覆盖 |
-| `TlsHttpClient.TimeoutMilliseconds` | `20000` | TCP 读写超时时间（毫秒） |
+| `TlsHttpClient.TimeoutMilliseconds` | `20000` | TCP 连接、读写超时时间（毫秒） |
 
 建议在程序启动时设置一次全局属性，不要在请求并发执行期间频繁修改。
 
@@ -668,8 +686,7 @@ Console.WriteLine(response.Body);
 
 其他规则：
 
-- 未传入 `User-Agent` 时自动补充默认 UA。
-- 未传入 `Accept-Encoding` 时自动补充 `gzip, deflate, br`。
+- `User-Agent`、`Accept-Language`、`Accept-Encoding` 会统一规范化为当前浏览器默认值以保持指纹一致（缺失时自动补充）。
 - `Accept` 若为 HTML 类型则替换为当前浏览器默认值；若为 `application/json` 等业务类型则原样保留。
 - 如需完全控制请求头，可直接调用底层 `TlsHttpClient.GetResponse(...)`。
 
@@ -701,7 +718,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.0.3.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.1.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -749,6 +766,9 @@ A：在 `HttpResponse.Cookie`。`GetContent` 只返回响应文本；需要 Cook
 **Q：为什么 `GetContentAsync` 内部使用 `Task.Run`？**
 A：BouncyCastle 的 TLS 握手与流读写是同步阻塞实现，`Task.Run` 将其放到线程池执行，避免阻塞调用线程。
 
+**Q：如何取消请求或接管错误日志？**
+A：向 `BrowserHttpClient` / `TlsHttpClient` 的 `...Async(..., cancellationToken)` 重载传入 `CancellationToken`，取消时会关闭底层 socket 中断阻塞读写并抛出 `OperationCanceledException`；设置 `BrowserHttpClient.ErrorLogger` 可接管错误与非 2xx 日志。
+
 **Q：可以在多线程中并发调用吗？**
 A：可以。请求级状态彼此独立，预设客户端无状态；请在启动时设置好 `DefaultProxy` / `TimeoutMilliseconds`，不要在请求执行期间修改传入的 headers。
 
@@ -756,6 +776,12 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ### 更新日志
+
+#### 1.1.0
+- **修复**：HTTP/2 WINDOW_UPDATE 帧缓冲区越界与 PING ACK 帧长度缺失；WINDOW_UPDATE 计入 DATA padding；补充帧长度/priority 边界校验与 GOAWAY 处理。
+- **修复**：HTTP 代理 CONNECT 保留响应头后多余字节；SOCKS5 有凭据时仅通告用户名密码认证；按 RFC 6265 处理 Cookie 域/路径/Secure/过期；IDN/punycode 主机名规范化；DNS 解析超时与请求整体超时。
+- **新增**：可选严格服务端证书校验、HTTPS 代理通用 TLS 握手；不可变 `TlsClientOptions`、`TlsClientSession` 与 `BrowserHttpClient.Create`，便于并发场景按实例隔离配置。
+- **质量**：新增 xUnit 单元测试与 CI `dotnet test`；开启公共 API XML 文档检查；新增 `.editorconfig`。
 
 #### 1.0.3
 - **文档**：将中英文内容合并到单个 `README.md`，通过页内锚点切换语言，NuGet 上可直接查看中文内容而无需跳转 GitHub。

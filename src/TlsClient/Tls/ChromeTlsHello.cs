@@ -12,31 +12,46 @@ namespace TlsClient.Tls
     /// </summary>
     internal sealed class ChromeTlsHello : BrowserTlsHello
     {
-        public ChromeTlsHello(TlsCrypto crypto, string host) : base(crypto, host)
+        private static readonly ProtocolVersion[] Versions = { ProtocolVersion.TLSv13, ProtocolVersion.TLSv12 };
+        private static readonly int[] CipherSuites =
+        {
+            0x1301, 0x1302, 0x1303,
+            0xC02B, 0xC02F, 0xC02C, 0xC030, 0xCCA9, 0xCCA8,
+            0xC013, 0xC014, 0x009C, 0x009D, 0x002F, 0x0035
+        };
+        private static readonly IList<int> KeyShareGroups = Array.AsReadOnly(new[] { NamedGroup.x25519 });
+
+        private static readonly byte[] ExtSupportedGroups = TlsHelloBuilder.ParseHex("0006001d00170018");
+        private static readonly byte[] ExtEcPointFormats = TlsHelloBuilder.ParseHex("0100");
+        private static readonly byte[] ExtAlpn = TlsHelloBuilder.ParseHex("000c02683208687474702f312e31");
+        private static readonly byte[] ExtStatusRequest = TlsHelloBuilder.ParseHex("0100000000");
+        private static readonly byte[] ExtSignatureAlgorithms = TlsHelloBuilder.ParseHex("001004030804040105030805050108060601");
+        private static readonly byte[] ExtPskKeyExchangeModes = TlsHelloBuilder.ParseHex("0101");
+        private static readonly byte[] ExtAlps = TlsHelloBuilder.ParseHex("0003026832");
+        private static readonly byte[] ExtRenegotiationInfo = { 0x00 };
+
+        /// <summary>构造 Chrome 指纹客户端；validateCertificate 为 true 时启用严格证书校验。</summary>
+        public ChromeTlsHello(TlsCrypto crypto, string host, bool validateCertificate = false)
+            : base(crypto, host, validateCertificate)
         {
         }
 
         /// <summary>支持 TLS 1.3 与 TLS 1.2。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
         {
-            return new[] { ProtocolVersion.TLSv13, ProtocolVersion.TLSv12 };
+            return (ProtocolVersion[])Versions.Clone();
         }
 
         /// <summary>Chrome JA3 中的 15 个密码套件，顺序固定。</summary>
         public override int[] GetCipherSuites()
         {
-            return new[]
-            {
-                0x1301, 0x1302, 0x1303,
-                0xC02B, 0xC02F, 0xC02C, 0xC030, 0xCCA9, 0xCCA8,
-                0xC013, 0xC014, 0x009C, 0x009D, 0x002F, 0x0035
-            };
+            return (int[])CipherSuites.Clone();
         }
 
         /// <summary>Chrome 首轮 key_share 只携带 x25519。</summary>
         public override IList<int> GetEarlyKeyShareGroups()
         {
-            return new List<int> { NamedGroup.x25519 };
+            return KeyShareGroups;
         }
 
         /// <summary>
@@ -49,19 +64,19 @@ namespace TlsClient.Tls
             {
                 { 0, TlsHelloBuilder.BuildServerNameExtension(Host) },                 // server_name
                 { 23, Array.Empty<byte>() },                                            // extended_master_secret
-                { 65281, new byte[] { 0x00 } },                                         // renegotiation_info
-                { 10, TlsHelloBuilder.ParseHex("0006001d00170018") },                   // supported_groups: x25519, secp256r1, secp384r1
-                { 11, TlsHelloBuilder.ParseHex("0100") },                               // ec_point_formats: uncompressed
+                { 65281, ExtRenegotiationInfo },                                        // renegotiation_info
+                { 10, ExtSupportedGroups },                                             // supported_groups
+                { 11, ExtEcPointFormats },                                              // ec_point_formats: uncompressed
                 { 35, Array.Empty<byte>() },                                            // session_ticket
-                { 16, TlsHelloBuilder.ParseHex("000c02683208687474702f312e31") },       // ALPN: h2, http/1.1
-                { 5, TlsHelloBuilder.ParseHex("0100000000") },                          // status_request: ocsp
-                { 13, TlsHelloBuilder.ParseHex("001004030804040105030805050108060601") }, // signature_algorithms
+                { 16, ExtAlpn },                                                        // ALPN: h2, http/1.1
+                { 5, ExtStatusRequest },                                                // status_request: ocsp
+                { 13, ExtSignatureAlgorithms },                                         // signature_algorithms
                 { 18, Array.Empty<byte>() },                                            // signed_certificate_timestamp
                 { 51, Array.Empty<byte>() },                                            // key_share（占位）
-                { 45, TlsHelloBuilder.ParseHex("0101") },                               // psk_key_exchange_modes: psk_dhe_ke
+                { 45, ExtPskKeyExchangeModes },                                         // psk_key_exchange_modes: psk_dhe_ke
                 { 43, Array.Empty<byte>() },                                            // supported_versions（占位）
                 // 不发送 compress_certificate(27)：BouncyCastle 2.7 与部分服务端组合下会导致握手异常
-                { 17513, TlsHelloBuilder.ParseHex("0003026832") },                      // application_settings(ALPS): h2
+                { 17513, ExtAlps },                                                     // application_settings(ALPS): h2
                 { 21, Array.Empty<byte>() }                                             // padding
             };
         }

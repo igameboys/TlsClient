@@ -9,18 +9,23 @@ namespace TlsClient.Tls
     /// </summary>
     internal abstract class BrowserTlsHello : DefaultTlsClient
     {
-        /// <summary>目标主机名，用于构造 SNI(server_name) 扩展。</summary>
+        /// <summary>目标主机名，用于构造 SNI(server_name) 扩展与证书主机名校验。</summary>
         protected readonly string Host;
 
-        protected BrowserTlsHello(TlsCrypto crypto, string host) : base(crypto)
+        private readonly bool _validateCertificate;
+
+        protected BrowserTlsHello(TlsCrypto crypto, string host, bool validateCertificate = false) : base(crypto)
         {
             Host = host;
+            _validateCertificate = validateCertificate;
         }
 
-        /// <summary>统一返回不做服务端证书校验的认证回调。</summary>
+        /// <summary>按配置返回严格校验或接受全部证书的认证回调。</summary>
         public override TlsAuthentication GetAuthentication()
         {
-            return new AcceptAllAuthentication();
+            return _validateCertificate
+                ? (TlsAuthentication)new StrictCertificateAuthentication(Host)
+                : new AcceptAllAuthentication();
         }
     }
 }

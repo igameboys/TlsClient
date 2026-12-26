@@ -16,9 +16,11 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Restore
-        run: dotnet restore src/TlsClient/TlsClient.csproj
+        run: dotnet restore TlsClient.sln
       - name: Build
         run: dotnet build src/TlsClient/TlsClient.csproj -c Release --no-restore
+      - name: Test
+        run: dotnet test tests/TlsClient.Tests/TlsClient.Tests.csproj -c Release --no-restore
       - name: Pack
         if: startsWith(github.ref, 'refs/tags/v')
         run: dotnet pack src/TlsClient/TlsClient.csproj -c Release --no-build -o ./artifacts
