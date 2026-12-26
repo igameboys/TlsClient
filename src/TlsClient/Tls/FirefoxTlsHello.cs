@@ -38,6 +38,12 @@ namespace TlsClient.Tls
         {
         }
 
+        /// <summary>精确控制 Firefox 146 的 ClientHello 扩展顺序，与 JA3 注释中的顺序一致。</summary>
+        public override int[] ClientHelloExtensionOrder => new[]
+        {
+            0, 23, 65281, 10, 11, 35, 16, 5, 51, 43, 13, 45, 28, 21
+        };
+
         /// <summary>支持 TLS 1.3 与 TLS 1.2。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
         {

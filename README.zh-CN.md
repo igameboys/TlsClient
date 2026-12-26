@@ -70,7 +70,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.2.0" />
+<PackageReference Include="TlsClient" Version="1.3.0" />
 ```
 
 ## 快速开始
@@ -313,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.2.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -354,7 +354,7 @@ TlsClient/
 
 01. **仅支持 `https://` 地址。** HTTP 地址会抛出 `NotSupportedException`。
 02. **已实现四种配置。** `BrowserProfile.Curl`、`Firefox`、`Chrome`、`Safari`。
-03. **Chrome 指纹未发送 `compress_certificate`。** 为兼容 BouncyCastle 2.7 去掉了该扩展；其余 TLS/HTTP2 指纹与 Chrome 120 对齐。
+03. **四种配置均为精确 JA3。** 自 1.3.0 起，四个 profile 的 ClientHello 扩展顺序与对应浏览器/curl 完全一致（Chrome 已恢复 `compress_certificate(27)`）；若个别服务端因该扩展握手失败，可从 `ChromeTlsHello.GetClientExtensions()` 与 `ClientHelloExtensionOrder` 中移除 27。
 04. **默认不校验服务端证书。** `AcceptAllAuthentication` 接受全部证书，便于公开数据抓取；敏感业务请在该类中实现严格校验。
 05. **指纹规则可能变化。** 若目标站返回 403，可先尝试切换 `BrowserProfile` 或更新 `Tls/` 下的 ClientHello 常量。
 06. **保持请求头一致。** 使用 `BrowserHttpClient` 时不要混用其他浏览器专属请求头。
@@ -381,6 +381,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ## 更新日志
+
+### 1.3.0
+- **新增**：四个配置全部实现精确 JA3 —— Firefox 146（`b20b44b18b853ef29ab773e921b03422`）、Chrome 120（`cd08e31494f9531f560d64c695473da9`，含 `compress_certificate(27)`）、Safari 16（`773906b0efdefa24a7f2b8eb6985bf37`）与 Curl（`74954a0c86284d0d6e1c4efefe92b521`），均由本地抓包单元测试断言。
 
 ### 1.2.0
 - **新增**：内嵌命名空间隔离的 BouncyCastle 2.7.0 定制分支（`BouncyCastleOrdered`），支持精确控制 ClientHello 扩展顺序；Curl 配置现可输出精确 JA3 指纹（`74954a0c86284d0d6e1c4efefe92b521`），并由本地抓包单元测试断言。

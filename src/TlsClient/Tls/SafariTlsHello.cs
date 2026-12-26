@@ -42,6 +42,12 @@ namespace TlsClient.Tls
         {
         }
 
+        /// <summary>精确控制 Safari 16 的 ClientHello 扩展顺序，与注释中的扩展顺序一致。</summary>
+        public override int[] ClientHelloExtensionOrder => new[]
+        {
+            0, 23, 65281, 10, 11, 16, 5, 13, 18, 51, 45, 43, 27, 21
+        };
+
         /// <summary>支持 TLS 1.3 至 TLS 1.0。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
         {

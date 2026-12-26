@@ -13,23 +13,45 @@ using Xunit;
 
 namespace TlsClient.Tests
 {
-    /// <summary>本地抓包断言 TLS ClientHello 的 JA3 指纹，确保精确控制扩展顺序不回归。</summary>
+    /// <summary>本地抓包断言各 profile 的 TLS ClientHello JA3 指纹，确保精确扩展顺序不回归。</summary>
     public sealed class Ja3Tests
     {
-        private const string ExpectedCurlJa3 =
-            "771,49196-49195-49200-49199-159-158-49188-49187-49192-49191-49162-49161-49172-49171-157-156-61-60-53-47-10," +
-            "0-10-11-13-35-16-23-65281,29-23-24,0";
-
-        private const string ExpectedCurlJa3Hash = "74954a0c86284d0d6e1c4efefe92b521";
-
-        [Fact]
-        public async Task CurlProfile_EmitsExactJa3()
+        private static readonly Dictionary<BrowserProfile, string> ExpectedJa3 = new Dictionary<BrowserProfile, string>
         {
-            byte[] hello = await CaptureClientHelloAsync(BrowserProfile.Curl);
+            [BrowserProfile.Curl] =
+                "771,49196-49195-49200-49199-159-158-49188-49187-49192-49191-49162-49161-49172-49171-157-156-61-60-53-47-10," +
+                "0-10-11-13-35-16-23-65281,29-23-24,0",
+            [BrowserProfile.Firefox] =
+                "771,4865-4867-4866-49195-49199-52393-52392-49196-49200-49162-49161-49171-49172-51-57-47-53-10," +
+                "0-23-65281-10-11-35-16-5-51-43-13-45-28-21,29-23-24-25-256-257,0",
+            [BrowserProfile.Chrome] =
+                "771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53," +
+                "0-23-65281-10-11-35-16-5-13-18-51-45-43-27-17513-21,29-23-24,0",
+            [BrowserProfile.Safari] =
+                "771,4865-4866-4867-49196-49195-52393-49200-49199-52392-49162-49161-49172-49171-157-156-53-47-49160-49170-10," +
+                "0-23-65281-10-11-16-5-13-18-51-45-43-27-21,29-23-24-25,0"
+        };
+
+        private static readonly Dictionary<BrowserProfile, string> ExpectedJa3Hash = new Dictionary<BrowserProfile, string>
+        {
+            [BrowserProfile.Curl] = "74954a0c86284d0d6e1c4efefe92b521",
+            [BrowserProfile.Firefox] = "b20b44b18b853ef29ab773e921b03422",
+            [BrowserProfile.Chrome] = "cd08e31494f9531f560d64c695473da9",
+            [BrowserProfile.Safari] = "773906b0efdefa24a7f2b8eb6985bf37"
+        };
+
+        [Theory]
+        [InlineData(BrowserProfile.Curl)]
+        [InlineData(BrowserProfile.Firefox)]
+        [InlineData(BrowserProfile.Chrome)]
+        [InlineData(BrowserProfile.Safari)]
+        public async Task Profile_EmitsExactJa3(BrowserProfile profile)
+        {
+            byte[] hello = await CaptureClientHelloAsync(profile);
             string ja3 = ParseJa3(hello);
 
-            Assert.Equal(ExpectedCurlJa3, ja3);
-            Assert.Equal(ExpectedCurlJa3Hash, ComputeMd5(ja3));
+            Assert.Equal(ExpectedJa3[profile], ja3);
+            Assert.Equal(ExpectedJa3Hash[profile], ComputeMd5(ja3));
         }
 
         /// <summary>启动本地监听并捕获指定 profile 发出的第一条 ClientHello 消息体。</summary>

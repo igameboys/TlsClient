@@ -28,6 +28,7 @@ namespace TlsClient.Tls
         private static readonly byte[] ExtSignatureAlgorithms = TlsHelloBuilder.ParseHex("001004030804040105030805050108060601");
         private static readonly byte[] ExtPskKeyExchangeModes = TlsHelloBuilder.ParseHex("0101");
         private static readonly byte[] ExtAlps = TlsHelloBuilder.ParseHex("0003026832");
+        private static readonly byte[] ExtCompressCertificate = TlsHelloBuilder.ParseHex("020001");
         private static readonly byte[] ExtRenegotiationInfo = { 0x00 };
 
         /// <summary>构造 Chrome 指纹客户端；validateCertificate 为 true 时启用严格证书校验。</summary>
@@ -35,6 +36,12 @@ namespace TlsClient.Tls
             : base(crypto, host, validateCertificate)
         {
         }
+
+        /// <summary>精确控制 Chrome 120 的 ClientHello 扩展顺序，与 JA3 注释中的顺序一致。</summary>
+        public override int[] ClientHelloExtensionOrder => new[]
+        {
+            0, 23, 65281, 10, 11, 35, 16, 5, 13, 18, 51, 45, 43, 27, 17513, 21
+        };
 
         /// <summary>支持 TLS 1.3 与 TLS 1.2。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
@@ -75,7 +82,7 @@ namespace TlsClient.Tls
                 { 51, Array.Empty<byte>() },                                            // key_share（占位）
                 { 45, ExtPskKeyExchangeModes },                                         // psk_key_exchange_modes: psk_dhe_ke
                 { 43, Array.Empty<byte>() },                                            // supported_versions（占位）
-                // 不发送 compress_certificate(27)：BouncyCastle 2.7 与部分服务端组合下会导致握手异常
+                { 27, ExtCompressCertificate },                                         // compress_certificate: zlib
                 { 17513, ExtAlps },                                                     // application_settings(ALPS): h2
                 { 21, Array.Empty<byte>() }                                             // padding
             };
