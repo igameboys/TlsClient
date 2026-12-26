@@ -70,7 +70,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.0" />
+<PackageReference Include="TlsClient" Version="1.3.1" />
 ```
 
 ## 快速开始
@@ -313,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.1.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -381,6 +381,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ## 更新日志
+
+### 1.3.1
+- **修复**：对齐 Chrome 的 HTTP/2 HEADERS 帧，补充 `Priority` 标志与 5 字节优先级字段（exclusive=1、depends_on=0、weight=256），已通过真实 TLS/HTTP2 指纹回显验证。
 
 ### 1.3.0
 - **新增**：四个配置全部实现精确 JA3 —— Firefox 146（`b20b44b18b853ef29ab773e921b03422`）、Chrome 120（`cd08e31494f9531f560d64c695473da9`，含 `compress_certificate(27)`）、Safari 16（`773906b0efdefa24a7f2b8eb6985bf37`）与 Curl（`74954a0c86284d0d6e1c4efefe92b521`），均由本地抓包单元测试断言。

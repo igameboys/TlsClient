@@ -54,10 +54,27 @@ namespace TlsClient.Http
                 AppendBytes(stream, ConnectionPrefaceBytes);
                 AppendFrame(stream, FrameSettings, 0, 0, GetSettingsPayload(profile));
                 AppendFrame(stream, 0x8, 0, 0, BuildUInt32Payload(profile.ConnectionWindowIncrement));
-                AppendFrame(stream, FrameHeaders, FlagEndHeaders | FlagEndStream, StreamId,
-                    HpackEncoder.EncodeRequest(uri, headers, profile.PseudoHeaderOrder));
+                byte[] headerBlock = HpackEncoder.EncodeRequest(uri, headers, profile.PseudoHeaderOrder);
+                int headersFlags = FlagEndHeaders | FlagEndStream;
+                if (profile.UsePriority)
+                {
+                    // Chromium 的 HEADERS 帧携带 Priority 标志与 5 字节优先级字段
+                    headerBlock = BuildPriorityHeaderBlock(headerBlock);
+                    headersFlags |= FlagPriority;
+                }
+                AppendFrame(stream, FrameHeaders, headersFlags, StreamId, headerBlock);
                 connection.Write(stream.ToArray());
             }
+        }
+
+        /// <summary>在头块前加入 RFC 7540 §6.2 的 5 字节优先级字段：独占、依赖流 0、权重 256。</summary>
+        internal static byte[] BuildPriorityHeaderBlock(byte[] hpackBlock)
+        {
+            var payload = new byte[5 + hpackBlock.Length];
+            payload[0] = 0x80; // exclusive=1 且 stream_dependency 高字节为 0
+            payload[4] = 0xFF; // weight=256（编码值 weight-1）
+            Buffer.BlockCopy(hpackBlock, 0, payload, 5, hpackBlock.Length);
+            return payload;
         }
 
         private static byte[] GetSettingsPayload(Http2Profile profile)
