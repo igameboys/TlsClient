@@ -33,8 +33,20 @@ namespace TlsClient.Tests
             }
             Assert.Equal(1, cookieCount);
             Assert.Equal("a=1; b=2", cookieValue);
-            Assert.Single(headers, h => h.Key == "user-agent" && h.Value == profile.DefaultUserAgent);
+            // 显式传入的 User-Agent 应保留，Accept-Language 仍按浏览器默认值规范化
+            Assert.Single(headers, h => h.Key == "user-agent" && h.Value == "spoofed");
             Assert.Single(headers, h => h.Key == "accept-language" && h.Value == profile.DefaultAcceptLanguage);
+        }
+
+        [Fact]
+        public void BuildHeaders_EmptyUserAgentFallsBackToDefault()
+        {
+            BrowserProfileDefinition profile = BrowserProfiles.Chrome;
+            var input = new List<KeyValuePair<string, string>> { new("user-agent", "   ") };
+
+            List<KeyValuePair<string, string>> headers = profile.BuildHeaders(input);
+
+            Assert.Single(headers, h => h.Key == "user-agent" && h.Value == profile.DefaultUserAgent);
         }
 
         [Fact]

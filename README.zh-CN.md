@@ -70,7 +70,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.1" />
+<PackageReference Include="TlsClient" Version="1.3.2" />
 ```
 
 ## 快速开始
@@ -313,7 +313,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.1.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.2.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -381,6 +381,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ## 更新日志
+
+### 1.3.2
+- **修复**：`BrowserHttpClient` 保留调用方显式传入的非空 `User-Agent`，不再强制覆盖为配置默认值；可适配校验 UA 版本的目标站而不改变精确 TLS/HTTP2 指纹。未提供或为空白时仍回退默认值。
 
 ### 1.3.1
 - **修复**：对齐 Chrome 的 HTTP/2 HEADERS 帧，补充 `Priority` 标志与 5 字节优先级字段（exclusive=1、depends_on=0、weight=256），已通过真实 TLS/HTTP2 指纹回显验证。

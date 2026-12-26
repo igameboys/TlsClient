@@ -74,7 +74,7 @@ Install-Package TlsClient
 `PackageReference`:
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.1" />
+<PackageReference Include="TlsClient" Version="1.3.2" />
 ```
 
 ### Quick Start
@@ -289,7 +289,7 @@ Recommended to set global properties once at startup and avoid changing them whi
 
 Other rules:
 
-- `User-Agent`, `Accept-Language`, and `Accept-Encoding` are normalized to the current browser's defaults to keep the fingerprint consistent (missing ones are added automatically).
+- `Accept-Language` and `Accept-Encoding` are normalized to the current browser's defaults (missing ones are added automatically). A non-empty `User-Agent` supplied by the caller is preserved, so you can adapt to sites that validate the UA version while keeping the exact TLS/HTTP2 fingerprint; missing or blank UA falls back to the browser default.
 - If `Accept` is an HTML value, it is replaced with the current browser's default; business values such as `application/json` are preserved.
 - For full control over request headers, call the low-level `TlsHttpClient.GetResponse(...)` directly.
 
@@ -321,7 +321,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.1.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.2.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -379,6 +379,9 @@ A: Yes. Request-level state is local to each request, and preset clients are sta
 A: Check that headers match the selected browser, try another `BrowserProfile`, and update the ClientHello constants under `Tls/` if the target's fingerprint rules have changed.
 
 ### Changelog
+
+#### 1.3.2
+- **Fix**: `BrowserHttpClient` now preserves a caller-supplied non-empty `User-Agent` instead of forcing the profile default, so UA-version checks can be satisfied without changing the exact TLS/HTTP2 fingerprint; missing or blank UA still falls back to the default.
 
 #### 1.3.1
 - **Fix**: Aligned Chrome's HTTP/2 HEADERS frame with Chromium by adding the `Priority` flag and the 5-byte priority field (exclusive=1, depends_on=0, weight=256), verified against a live TLS/HTTP2 fingerprint echo.
@@ -481,7 +484,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.1" />
+<PackageReference Include="TlsClient" Version="1.3.2" />
 ```
 
 ### 快速开始
@@ -696,7 +699,7 @@ Console.WriteLine(response.Body);
 
 其他规则：
 
-- `User-Agent`、`Accept-Language`、`Accept-Encoding` 会统一规范化为当前浏览器默认值以保持指纹一致（缺失时自动补充）。
+- `Accept-Language`、`Accept-Encoding` 会统一规范化为当前浏览器默认值（缺失时自动补充）；调用方显式传入的非空 `User-Agent` 会被保留，便于适配校验 UA 版本的目标站，同时保持精确的 TLS/HTTP2 指纹；未提供或为空白时回退到浏览器默认值。
 - `Accept` 若为 HTML 类型则替换为当前浏览器默认值；若为 `application/json` 等业务类型则原样保留。
 - 如需完全控制请求头，可直接调用底层 `TlsHttpClient.GetResponse(...)`。
 
@@ -728,7 +731,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.1.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.2.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -786,6 +789,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ### 更新日志
+
+#### 1.3.2
+- **修复**：`BrowserHttpClient` 保留调用方显式传入的非空 `User-Agent`，不再强制覆盖为配置默认值；可适配校验 UA 版本的目标站而不改变精确 TLS/HTTP2 指纹。未提供或为空白时仍回退默认值。
 
 #### 1.3.1
 - **修复**：对齐 Chrome 的 HTTP/2 HEADERS 帧，补充 `Priority` 标志与 5 字节优先级字段（exclusive=1、depends_on=0、weight=256），已通过真实 TLS/HTTP2 指纹回显验证。

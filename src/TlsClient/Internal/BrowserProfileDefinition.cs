@@ -141,8 +141,9 @@ namespace TlsClient.Internal
         {
             switch (lowerKey)
             {
+                // 业务规则：允许调用方显式指定 User-Agent 以适配目标站版本校验；留空时仍使用当前浏览器默认值
                 case "user-agent":
-                    return DefaultUserAgent;
+                    return string.IsNullOrWhiteSpace(originalValue) ? DefaultUserAgent : originalValue;
                 case "accept":
                     return IsHtmlAccept(originalValue) ? DefaultAccept : originalValue;
                 case "accept-language":
