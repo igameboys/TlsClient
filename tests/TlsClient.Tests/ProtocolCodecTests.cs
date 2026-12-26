@@ -29,7 +29,8 @@ namespace TlsClient.Tests
             // 4 个伪头 + 2 个普通请求头
             Assert.Equal(6, decoded.Count);
             Assert.Equal(new KeyValuePair<string, string>(":method", "GET"), decoded[0]);
-            Assert.Equal(new KeyValuePair<string, string>(":path", "/api/v1?q=中文"), decoded[1]);
+            // HTTP/2 :path 必须为 ASCII，Uri.PathAndQuery 已将中文查询参数做百分号编码
+            Assert.Equal(new KeyValuePair<string, string>(":path", "/api/v1?q=%E4%B8%AD%E6%96%87"), decoded[1]);
             Assert.Contains(decoded, h => h.Value == new string('A', 130));
         }
 
