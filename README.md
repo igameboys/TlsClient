@@ -74,7 +74,7 @@ Install-Package TlsClient
 `PackageReference`:
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.2" />
+<PackageReference Include="TlsClient" Version="1.3.3" />
 ```
 
 ### Quick Start
@@ -321,7 +321,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.2.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.3.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -379,6 +379,9 @@ A: Yes. Request-level state is local to each request, and preset clients are sta
 A: Check that headers match the selected browser, try another `BrowserProfile`, and update the ClientHello constants under `Tls/` if the target's fingerprint rules have changed.
 
 ### Changelog
+
+#### 1.3.3
+- **Fix**: Removed ALPS extension `17513` (`application_settings`) from the Chrome 120 profile; its presence triggered Cloudflare Managed Challenge (`403` + `cf-mitigated: challenge`) on some protected sites. Chrome 120 JA3 is now `b32309a26951912be7dba376398abc3b` (extension sequence `...-43-27-21`), with Chrome HTTP/2 fingerprint unchanged.
 
 #### 1.3.2
 - **Fix**: `BrowserHttpClient` now preserves a caller-supplied non-empty `User-Agent` instead of forcing the profile default, so UA-version checks can be satisfied without changing the exact TLS/HTTP2 fingerprint; missing or blank UA still falls back to the default.
@@ -484,7 +487,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.3.2" />
+<PackageReference Include="TlsClient" Version="1.3.3" />
 ```
 
 ### 快速开始
@@ -731,7 +734,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.3.2.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.3.3.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -789,6 +792,9 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ### 更新日志
+
+#### 1.3.3
+- **修复**：从 Chrome 120 配置移除 ALPS 扩展 `17513`（`application_settings`）；该扩展在部分受 Cloudflare 保护的目标上会触发 Managed Challenge（`403` + `cf-mitigated: challenge`）。移除后 Chrome 120 JA3 为 `b32309a26951912be7dba376398abc3b`（扩展序列 `...-43-27-21`），Chrome HTTP/2 指纹保持不变。
 
 #### 1.3.2
 - **修复**：`BrowserHttpClient` 保留调用方显式传入的非空 `User-Agent`，不再强制覆盖为配置默认值；可适配校验 UA 版本的目标站而不改变精确 TLS/HTTP2 指纹。未提供或为空白时仍回退默认值。

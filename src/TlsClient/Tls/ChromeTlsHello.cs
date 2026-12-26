@@ -7,7 +7,8 @@ using TlsClient.Internal;
 namespace TlsClient.Tls
 {
     /// <summary>
-    /// Chrome 120 的 TLS 1.3 ClientHello 指纹（JA3: 771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,0-23-65281-10-11-35-16-5-13-18-51-45-43-27-17513-21,29-23-24,0）。
+    /// Chrome 120 的 TLS 1.3 ClientHello 指纹（JA3: 771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49171-49172-156-157-47-53,0-23-65281-10-11-35-16-5-13-18-51-45-43-27-21,29-23-24,0）。
+    /// 业务规则：不发送 ALPS 扩展 17513（application_settings），因带该扩展的 Chrome 120 指纹会触发 Cloudflare Managed Challenge（403 + cf-mitigated: challenge）；移除后 TLS + HTTP/2 指纹可稳定通过。
     /// 扩展顺序与 Chrome 一致，ALPN 为 h2, http/1.1，配合 HTTP/2 使用。
     /// </summary>
     internal sealed class ChromeTlsHello : BrowserTlsHello
@@ -27,7 +28,6 @@ namespace TlsClient.Tls
         private static readonly byte[] ExtStatusRequest = TlsHelloBuilder.ParseHex("0100000000");
         private static readonly byte[] ExtSignatureAlgorithms = TlsHelloBuilder.ParseHex("001004030804040105030805050108060601");
         private static readonly byte[] ExtPskKeyExchangeModes = TlsHelloBuilder.ParseHex("0101");
-        private static readonly byte[] ExtAlps = TlsHelloBuilder.ParseHex("0003026832");
         private static readonly byte[] ExtCompressCertificate = TlsHelloBuilder.ParseHex("020001");
         private static readonly byte[] ExtRenegotiationInfo = { 0x00 };
 
@@ -40,7 +40,7 @@ namespace TlsClient.Tls
         /// <summary>精确控制 Chrome 120 的 ClientHello 扩展顺序，与 JA3 注释中的顺序一致。</summary>
         public override int[] ClientHelloExtensionOrder => new[]
         {
-            0, 23, 65281, 10, 11, 35, 16, 5, 13, 18, 51, 45, 43, 27, 17513, 21
+            0, 23, 65281, 10, 11, 35, 16, 5, 13, 18, 51, 45, 43, 27, 21
         };
 
         /// <summary>支持 TLS 1.3 与 TLS 1.2。</summary>
@@ -83,7 +83,7 @@ namespace TlsClient.Tls
                 { 45, ExtPskKeyExchangeModes },                                         // psk_key_exchange_modes: psk_dhe_ke
                 { 43, Array.Empty<byte>() },                                            // supported_versions（占位）
                 { 27, ExtCompressCertificate },                                         // compress_certificate: zlib
-                { 17513, ExtAlps },                                                     // application_settings(ALPS): h2
+                // 不发送 ALPS(17513)：该扩展特征会触发 Cloudflare Managed Challenge
                 { 21, Array.Empty<byte>() }                                             // padding
             };
         }
