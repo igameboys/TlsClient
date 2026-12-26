@@ -1,4 +1,4 @@
-using Org.BouncyCastle.Tls;
+using BouncyCastleOrdered.Tls;
 
 namespace TlsClient.Tls
 {

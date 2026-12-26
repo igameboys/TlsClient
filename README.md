@@ -55,7 +55,7 @@ HttpResponse response = BrowserHttpClient.Chrome.GetResponse("https://www.exampl
 
 Dependencies:
 
-- `BouncyCastle.Cryptography` 2.7.0: TLS handshake and cryptography.
+- `BouncyCastleOrdered` (embedded, based on BouncyCastle 2.7.0, MIT): TLS handshake and cryptography, isolated under the `BouncyCastleOrdered` namespace so it never conflicts with the upstream `BouncyCastle.Cryptography` package. Adds exact ClientHello extension ordering for the Curl profile (JA3 `74954a0c86284d0d6e1c4efefe92b521`).
 - `BrotliSharpLib` 0.3.3 (`net472` and `netstandard2.0` only): Brotli decompression.
 - `net8.0` uses the framework-provided `BrotliStream`.
 
@@ -74,7 +74,7 @@ Install-Package TlsClient
 `PackageReference`:
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.1.0" />
+<PackageReference Include="TlsClient" Version="1.2.0" />
 ```
 
 ### Quick Start
@@ -321,7 +321,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. Publish to NuGet (requires a NuGet API key):
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.1.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.2.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -379,6 +379,10 @@ A: Yes. Request-level state is local to each request, and preset clients are sta
 A: Check that headers match the selected browser, try another `BrowserProfile`, and update the ClientHello constants under `Tls/` if the target's fingerprint rules have changed.
 
 ### Changelog
+
+#### 1.2.0
+- **Feature**: Embedded a namespace-isolated BouncyCastle 2.7.0 fork (`BouncyCastleOrdered`) with a ClientHello extension-order hook; the Curl profile now emits an exact JA3 fingerprint (`74954a0c86284d0d6e1c4efefe92b521`), verified by a local packet-capture unit test.
+- **Dependency**: Removed the external `BouncyCastle.Cryptography` package dependency; the embedded fork ships inside `TlsClient.nupkg` without namespace conflicts.
 
 #### 1.1.0
 - **Fix**: HTTP/2 WINDOW_UPDATE frame buffer overflow and missing PING ACK frame length; WINDOW_UPDATE now includes DATA padding; added frame-size/priority bounds checks and GOAWAY handling.
@@ -452,7 +456,7 @@ HttpResponse response = BrowserHttpClient.Chrome.GetResponse("https://www.exampl
 
 依赖：
 
-- `BouncyCastle.Cryptography` 2.7.0：TLS 握手与密码学实现。
+- 内嵌 `BouncyCastleOrdered`（基于 BouncyCastle 2.7.0，MIT，命名空间隔离）：TLS 握手与密码学实现，不与官方 `BouncyCastle.Cryptography` 包冲突；Curl 配置可精确控制 ClientHello 扩展顺序（JA3 `74954a0c86284d0d6e1c4efefe92b521`）。
 - `BrotliSharpLib` 0.3.3（仅 `net472` 与 `netstandard2.0`）：Brotli 解压。
 - `net8.0` 使用框架自带的 `BrotliStream`。
 
@@ -471,7 +475,7 @@ Install-Package TlsClient
 `PackageReference`：
 
 ```xml
-<PackageReference Include="TlsClient" Version="1.1.0" />
+<PackageReference Include="TlsClient" Version="1.2.0" />
 ```
 
 ### 快速开始
@@ -718,7 +722,7 @@ dotnet pack src/TlsClient/TlsClient.csproj -c Release -o ./artifacts
 3. 发布到 NuGet（需要 NuGet API Key）：
 
 ```bash
-dotnet nuget push ./artifacts/TlsClient.1.1.0.nupkg \
+dotnet nuget push ./artifacts/TlsClient.1.2.0.nupkg \
   --api-key YOUR_NUGET_API_KEY \
   --source https://api.nuget.org/v3/index.json
 ```
@@ -776,6 +780,10 @@ A：可以。请求级状态彼此独立，预设客户端无状态；请在启�
 A：确认请求头与所选浏览器一致，尝试切换 `BrowserProfile`；如果目标站指纹规则已变化，需要更新 `Tls/` 下的 ClientHello 常量。
 
 ### 更新日志
+
+#### 1.2.0
+- **新增**：内嵌命名空间隔离的 BouncyCastle 2.7.0 定制分支（`BouncyCastleOrdered`），支持精确控制 ClientHello 扩展顺序；Curl 配置现可输出精确 JA3 指纹（`74954a0c86284d0d6e1c4efefe92b521`），并由本地抓包单元测试断言。
+- **依赖**：移除外部 `BouncyCastle.Cryptography` 包依赖，定制分支随 `TlsClient.nupkg` 一同分发，不与官方包产生命名空间冲突。
 
 #### 1.1.0
 - **修复**：HTTP/2 WINDOW_UPDATE 帧缓冲区越界与 PING ACK 帧长度缺失；WINDOW_UPDATE 计入 DATA padding；补充帧长度/priority 边界校验与 GOAWAY 处理。

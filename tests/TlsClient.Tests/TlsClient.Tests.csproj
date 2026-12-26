@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TlsClient\TlsClient.csproj" />
+    <ProjectReference Include="..\..\third-party\BouncyCastle.Ordered\TlsClient.BouncyCastle.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,22 @@
+using System;
+
+using BouncyCastleOrdered.Crypto;
+using BouncyCastleOrdered.Security;
+
+namespace BouncyCastleOrdered.Pqc.Crypto.SphincsPlus
+{
+    [Obsolete("Use SLH-DSA instead")]
+    public sealed class SphincsPlusKeyGenerationParameters
+        : KeyGenerationParameters
+    {
+        private readonly SphincsPlusParameters m_parameters;
+
+        public SphincsPlusKeyGenerationParameters(SecureRandom random, SphincsPlusParameters parameters)
+            : base(random, 256)
+        {
+            m_parameters = parameters;
+        }
+
+        public SphincsPlusParameters Parameters => m_parameters;
+    }
+}

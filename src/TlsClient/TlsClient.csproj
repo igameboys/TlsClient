@@ -10,7 +10,7 @@
 
     <!-- NuGet 包信息：发布前请将 RepositoryUrl 改成你自己的 GitHub 仓库地址 -->
     <PackageId>TlsClient</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>TlsClient contributors</Authors>
     <Description>Pure C# HTTPS client with browser-like TLS and HTTP/2 fingerprints (Firefox / Chrome / Safari / curl) for .NET.</Description>
     <PackageTags>tls;fingerprint;http2;firefox;chrome;safari;curl;cloudflare;ja3;ja4;https;bouncycastle</PackageTags>
@@ -27,7 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- 内嵌 BouncyCastle 2.7.0 定制分支（命名空间隔离为 BouncyCastleOrdered，支持精确控制 ClientHello 扩展顺序） -->
     <!-- net472 / netstandard2.0 没有内置 BrotliStream，使用纯 C# 实现；net8.0 使用框架自带实现 -->
     <PackageReference Include="BrotliSharpLib" Version="0.3.3" Condition="'$(TargetFramework)' == 'net472' or '$(TargetFramework)' == 'netstandard2.0'" />
     <!-- 非 Windows 环境 / 缺少 .NET Framework 4.7.2 目标包时提供引用程序集 -->
@@ -37,6 +37,17 @@
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\README.zh-CN.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PrivateAssets=all 使其作为内部依赖合并进 TlsClient 包，不生成外部 NuGet 包依赖 -->
+    <ProjectReference Include="..\..\third-party\BouncyCastle.Ordered\TlsClient.BouncyCastle.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 将命名空间隔离的定制加密库随 TlsClient 包分发到全部目标框架 -->
+    <None Include="..\..\third-party\BouncyCastle.Ordered\bin\Release\netstandard2.0\BouncyCastleOrdered.dll"
+          Pack="true" PackagePath="lib\net472;lib\netstandard2.0;lib\net8.0" />
   </ItemGroup>
 
   <ItemGroup>

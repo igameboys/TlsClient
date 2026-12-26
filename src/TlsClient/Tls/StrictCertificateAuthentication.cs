@@ -1,14 +1,14 @@
-using Org.BouncyCastle.Asn1;
-using Org.BouncyCastle.Asn1.X509;
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto;
+using BouncyCastleOrdered.Asn1;
+using BouncyCastleOrdered.Asn1.X509;
+using BouncyCastleOrdered.Tls;
+using BouncyCastleOrdered.Tls.Crypto;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using TlsCertificateRequest = Org.BouncyCastle.Tls.CertificateRequest;
+using TlsCertificateRequest = BouncyCastleOrdered.Tls.CertificateRequest;
 using X509Extension = System.Security.Cryptography.X509Certificates.X509Extension;
 
 namespace TlsClient.Tls

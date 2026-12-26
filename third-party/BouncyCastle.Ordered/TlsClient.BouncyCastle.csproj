@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 仅编译 netstandard2.0，可被 net472 / netstandard2.0 / net8.0 共同引用 -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>BouncyCastleOrdered</RootNamespace>
+    <AssemblyName>BouncyCastleOrdered</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <SignAssembly>false</SignAssembly>
+    <!-- 第三方源码不要求 XML 文档注释 -->
+    <NoWarn>$(NoWarn);1591;0618;0168;0219</NoWarn>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

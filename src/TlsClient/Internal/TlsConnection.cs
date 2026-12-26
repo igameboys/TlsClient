@@ -1,6 +1,6 @@
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto.Impl.BC;
-using Org.BouncyCastle.Security;
+using BouncyCastleOrdered.Tls;
+using BouncyCastleOrdered.Tls.Crypto.Impl.BC;
+using BouncyCastleOrdered.Security;
 using System;
 using System.IO;
 using System.Net;
@@ -173,7 +173,7 @@ namespace TlsClient.Internal
         private static TlsClientProtocol Handshake(Stream stream, string serverName, ConnectionOptions options, BrowserProfile profile)
         {
             var protocol = new TlsClientProtocol(stream);
-            Org.BouncyCastle.Tls.TlsClient tlsClient = CreateTlsClient(profile, SharedCrypto, serverName, options.ValidateServerCertificate);
+            BouncyCastleOrdered.Tls.TlsClient tlsClient = CreateTlsClient(profile, SharedCrypto, serverName, options.ValidateServerCertificate);
             protocol.Connect(tlsClient);
             return protocol;
         }
@@ -187,7 +187,7 @@ namespace TlsClient.Internal
         }
 
         /// <summary>根据浏览器配置创建对应的 TLS ClientHello 实现；未实现的配置抛出异常。</summary>
-        private static Org.BouncyCastle.Tls.TlsClient CreateTlsClient(
+        private static BouncyCastleOrdered.Tls.TlsClient CreateTlsClient(
             BrowserProfile profile, BcTlsCrypto crypto, string serverName, bool validateCertificate)
         {
             switch (profile)

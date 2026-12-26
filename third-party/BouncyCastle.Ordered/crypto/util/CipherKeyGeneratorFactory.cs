@@ -1,0 +1,93 @@
+﻿using System;
+
+using BouncyCastleOrdered.Asn1;
+using BouncyCastleOrdered.Asn1.Kisa;
+using BouncyCastleOrdered.Asn1.Misc;
+using BouncyCastleOrdered.Asn1.Nist;
+using BouncyCastleOrdered.Asn1.Ntt;
+using BouncyCastleOrdered.Asn1.Oiw;
+using BouncyCastleOrdered.Asn1.Pkcs;
+using BouncyCastleOrdered.Crypto.Generators;
+using BouncyCastleOrdered.Security;
+
+namespace BouncyCastleOrdered.Crypto.Utilities
+{
+    [Obsolete("Use 'GeneratorUtilities' instead")]
+    public static class CipherKeyGeneratorFactory
+    {
+        /**
+         * Create a key generator for the passed in Object Identifier.
+         *
+         * @param algorithm the Object Identifier indicating the algorithn the generator is for.
+         * @param random a source of random to initialise the generator with.
+         * @return an initialised CipherKeyGenerator.
+         * @throws IllegalArgumentException if the algorithm cannot be identified.
+         */
+        public static CipherKeyGenerator CreateKeyGenerator(DerObjectIdentifier algorithm, SecureRandom random)
+        {
+            if (NistObjectIdentifiers.IdAes128Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else if (NistObjectIdentifiers.IdAes192Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 192);
+            }
+            else if (NistObjectIdentifiers.IdAes256Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 256);
+            }
+            else if (PkcsObjectIdentifiers.DesEde3Cbc.Equals(algorithm))
+            {
+                DesEdeKeyGenerator keyGen = new DesEdeKeyGenerator();
+                keyGen.Init(new KeyGenerationParameters(random, 192));
+                return keyGen;
+            }
+            else if (NttObjectIdentifiers.IdCamellia128Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else if (NttObjectIdentifiers.IdCamellia192Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 192);
+            }
+            else if (NttObjectIdentifiers.IdCamellia256Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 256);
+            }
+            else if (KisaObjectIdentifiers.IdSeedCbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else if (MiscObjectIdentifiers.cast5CBC.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else if (OiwObjectIdentifiers.DesCbc.Equals(algorithm))
+            {
+                DesKeyGenerator keyGen = new DesKeyGenerator();
+                keyGen.Init(new KeyGenerationParameters(random, 64));
+                return keyGen;
+            }
+            else if (PkcsObjectIdentifiers.rc4.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else if (PkcsObjectIdentifiers.RC2Cbc.Equals(algorithm))
+            {
+                return CreateCipherKeyGenerator(random, 128);
+            }
+            else
+            {
+                throw new InvalidOperationException("cannot recognise cipher: " + algorithm);
+            }
+        }
+
+        private static CipherKeyGenerator CreateCipherKeyGenerator(SecureRandom random, int keySize)
+        {
+            CipherKeyGenerator keyGen = new CipherKeyGenerator();
+            keyGen.Init(new KeyGenerationParameters(random, keySize));
+            return keyGen;
+        }
+    }
+}

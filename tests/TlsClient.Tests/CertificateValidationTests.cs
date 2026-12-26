@@ -1,6 +1,6 @@
-using Org.BouncyCastle.Security;
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto.Impl.BC;
+using BouncyCastleOrdered.Security;
+using BouncyCastleOrdered.Tls;
+using BouncyCastleOrdered.Tls.Crypto.Impl.BC;
 using System.Collections.Generic;
 using TlsClient.Tls;
 using Xunit;

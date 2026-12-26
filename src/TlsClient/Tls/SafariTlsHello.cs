@@ -1,5 +1,5 @@
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto;
+using BouncyCastleOrdered.Tls;
+using BouncyCastleOrdered.Tls.Crypto;
 using System;
 using System.Collections.Generic;
 using TlsClient.Internal;

@@ -1,0 +1,18 @@
+using BouncyCastleOrdered.Asn1;
+using BouncyCastleOrdered.Asn1.X509;
+using BouncyCastleOrdered.Operators.Utilities;
+
+namespace BouncyCastleOrdered.Cmp
+{
+    internal static class CmpUtilities
+    {
+        internal static byte[] CalculateCertHash(Asn1Encodable asn1Encodable, AlgorithmIdentifier signatureAlgorithm,
+            IDigestAlgorithmFinder digestAlgorithmFinder)
+        {
+            var digestAlgorithm = digestAlgorithmFinder.Find(signatureAlgorithm)
+                ?? throw new CmpException("cannot find digest algorithm from signature algorithm");
+
+            return X509.X509Utilities.CalculateDigest(digestAlgorithm, asn1Encodable);
+        }
+    }
+}

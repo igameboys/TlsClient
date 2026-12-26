@@ -1,5 +1,5 @@
-using Org.BouncyCastle.Tls;
-using Org.BouncyCastle.Tls.Crypto;
+using BouncyCastleOrdered.Tls;
+using BouncyCastleOrdered.Tls.Crypto;
 using System;
 using System.Collections.Generic;
 using TlsClient.Internal;
@@ -32,6 +32,9 @@ namespace TlsClient.Tls
             : base(crypto, host, validateCertificate)
         {
         }
+
+        /// <summary>精确控制 curl.exe 抓包中的扩展顺序，避免 BouncyCastle 将零长度扩展提前。</summary>
+        public override int[] ClientHelloExtensionOrder => new[] { 0, 10, 11, 13, 35, 16, 23, 65281 };
 
         /// <summary>只提供 TLS 1.2。</summary>
         public override ProtocolVersion[] GetProtocolVersions()
